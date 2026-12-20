@@ -1,4 +1,4 @@
-name = "sipollpp-api"
+name = "sisatpolpp-api"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
@@ -8,10 +8,10 @@ database_name = "simsatpolpp"
 database_id = "56438830-036a-427f-a47d-a0d2d12ddea6"
 
 [vars]
-CLOUDINARY_CLOUD_NAME = "ISI_CLOUD_NAME"
-CLD_FOLDER = "sipollpp"
+CLOUDINARY_CLOUD_NAME = "znkovbda"
+CLD_FOLDER = "sisatpolpp"
 # domain Vercel, pisahkan koma bila lebih dari satu
-ALLOWED_ORIGINS = "https://sipollpp.vercel.app"
+ALLOWED_ORIGINS = "https://sisatpolpp.vercel.app"
 
 # Rahasia (jangan ditulis di sini) — set lewat:
 #   npx wrangler secret put CLOUDINARY_API_KEY

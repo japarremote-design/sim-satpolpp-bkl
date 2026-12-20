@@ -24,7 +24,7 @@ export const IMAGE_MIME = new Set(['application/pdf', 'image/jpeg', 'image/png']
 export async function signUpload(env, kind, mime) {
   const resource_type = RAW_MIME.has(mime) ? 'raw' : 'image';
   const timestamp = Math.floor(Date.now() / 1000);
-  const params = { folder: `${env.CLD_FOLDER || 'sipollpp'}/${kind}`, timestamp, type: 'private' };
+  const params = { folder: `${env.CLD_FOLDER || 'sisatpolpp'}/${kind}`, timestamp, type: 'private' };
   const signature = await apiSign(params, env.CLOUDINARY_API_SECRET);
   return {
     url: `${api(env)}/v1_1/${env.CLOUDINARY_CLOUD_NAME}/${resource_type}/upload`,

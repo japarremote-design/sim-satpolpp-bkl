@@ -1,5 +1,5 @@
 const API = String(import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const KEY = 'sipollpp_token';
+const KEY = 'sisatpolpp_token';
 
 // localStorage bisa diblokir saat app disematkan (iframe) → fallback ke memori
 const mem = {};

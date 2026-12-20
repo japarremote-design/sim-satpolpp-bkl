@@ -1,4 +1,4 @@
--- SIPOLLPP — skema D1
+-- SISATPOLPP — skema D1
 CREATE TABLE IF NOT EXISTS users (
   username TEXT PRIMARY KEY,
   nama TEXT NOT NULL,

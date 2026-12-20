@@ -1,4 +1,4 @@
-// SIPOLLPP API — Cloudflare Worker + D1 + Cloudinary
+// SISATPOLPP API — Cloudflare Worker + D1 + Cloudinary
 import { hashPass, safeEq, signToken, readToken, randomToken, randomPass } from './auth.js';
 import { SCHEMA } from './schema.js';
 import { signUpload, verifyUpload, fetchFile, destroy, bulkDestroy, usage, RAW_MIME, IMAGE_MIME } from './cld.js';
@@ -250,7 +250,7 @@ H['file.register'] = async (env, b, u) => {
   const kind = String(b.kind || '');
   if (!KINDS.includes(kind)) fail('Jenis file tidak valid');
   if (!(await verifyUpload(env, r))) fail('Tanda tangan upload tidak valid');
-  if (!String(r.public_id).startsWith(`${env.CLD_FOLDER || 'sipollpp'}/${kind}/`)) fail('Folder upload tidak sesuai');
+  if (!String(r.public_id).startsWith(`${env.CLD_FOLDER || 'sisatpolpp'}/${kind}/`)) fail('Folder upload tidak sesuai');
   if (Number(r.bytes) > MAX_BYTES) { await destroy(env, r); fail('Ukuran file maksimal 10 MB'); }
   let owner = cleanNip(b.owner_nip);
   if (!isStaff(u)) {
@@ -739,7 +739,7 @@ export default {
         return res;
       }
 
-      if (url.pathname === '/' && req.method === 'GET') return json(env, req, { ok: true, data: { app: 'SIPOLLPP API' } });
+      if (url.pathname === '/' && req.method === 'GET') return json(env, req, { ok: true, data: { app: 'SISATPOLPP API' } });
       return json(env, req, { ok: false, error: 'Tidak ditemukan' }, 404);
     } catch (e) {
       if (/no such table/i.test(String(e?.message))) {

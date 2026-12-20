@@ -46,7 +46,7 @@ function drawJustified(page, text, { x, y, maxW, font, size, lh }) {
 export async function buatSuratPresensi(d) {
   const doc = await PDFDocument.create();
   doc.setTitle('Surat Pernyataan Tidak Melakukan E-Presensi - ' + clean(d.pegawai.nama));
-  doc.setCreator('SIPOLLPP');
+  doc.setCreator('SISATPOLPP');
   const page = doc.addPage([210 * MM, 297 * MM]);
   const font = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);

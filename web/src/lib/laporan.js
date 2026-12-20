@@ -40,7 +40,7 @@ function wrap(text, font, size, maxW) {
 export async function buatLaporan(d, opt) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Laporan Kinerja Harian ${clean(d.pegawai.nama)} ${namaBulan(opt.bulan)}`);
-  doc.setCreator('SIPOLLPP');
+  doc.setCreator('SISATPOLPP');
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 841.89, Hh = 595.28, M = 36, CW = W - 2 * M;

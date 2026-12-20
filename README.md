@@ -1,4 +1,4 @@
-# SIPOLLPP — Administrasi Dokumen & E-Kinerja Satpol PP Kab. Bangkalan
+# SISATPOLPP — Administrasi Dokumen & E-Kinerja Satpol PP Kab. Bangkalan
 
 | Bagian | Layanan | Folder |
 |---|---|---|
@@ -31,11 +31,11 @@ Role: **admin** (semua + hapus + pengguna), **operator** (kelola data), **pegawa
 1. dash.cloudflare.com → **Storage & Databases → D1 → Create** → nama `simsatpolpp` → salin **Database ID**.
 2. Di GitHub, edit `worker/wrangler.toml`: isi `database_id`, `CLOUDINARY_CLOUD_NAME`, `ALLOWED_ORIGINS` (domain Vercel; isi belakangan juga boleh) → Commit.
 3. **Workers & Pages → Create → Import a repository** → pilih repo ini.
-   - Project name: **`sipollpp-api`** (harus sama dengan `name` di wrangler.toml)
+   - Project name: **`sisatpolpp-api`** (harus sama dengan `name` di wrangler.toml)
    - Root directory: **`worker`** · Deploy command: `npx wrangler deploy`
 4. Setelah deploy pertama: Worker → **Settings → Variables and Secrets → Add** (tipe **Secret**):
    `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `TOKEN_SECRET` (teks acak ≥ 32 karakter), `SETUP_KEY` (kode bebas).
-5. Catat URL Worker: `https://sipollpp-api.<akun>.workers.dev`.
+5. Catat URL Worker: `https://sisatpolpp-api.<akun>.workers.dev`.
 
 Tabel database **dibuat otomatis** saat "Pemasangan pertama" — tidak perlu menjalankan schema.sql.
 Setiap commit ke GitHub otomatis men-deploy ulang Worker (dan Vercel).

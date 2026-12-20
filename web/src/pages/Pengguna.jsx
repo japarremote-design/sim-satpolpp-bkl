@@ -58,7 +58,7 @@ function KelolaUser() {
       const head = ['Nama', 'Username', 'Password'].map((v) => ({ value: v, fontWeight: 'bold' }));
       const rows = hasil.map((h) => [{ value: h.nama }, { value: h.username, type: String }, { value: h.password, type: String }]);
       const blob = await writeExcelFile([head, ...rows], { columns: [{ width: 34 }, { width: 22 }, { width: 16 }] }).toBlob();
-      downloadBlob(blob, 'akun_pegawai_SIPOLLPP.xlsx', blob.type);
+      downloadBlob(blob, 'akun_pegawai_SISATPOLPP.xlsx', blob.type);
       notify(`${hasil.length} akun dibuat. File password sudah diunduh.`);
     }
     load();
