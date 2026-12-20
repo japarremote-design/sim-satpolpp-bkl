@@ -1,0 +1,20 @@
+// Dibuat dari schema.sql — dijalankan otomatis saat "Pemasangan pertama" (semua IF NOT EXISTS, aman diulang)
+export const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS users ( username TEXT PRIMARY KEY, nama TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('admin','operator','pegawai')), nip TEXT, salt TEXT NOT NULL, hash TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_users_nip ON users(nip)",
+  "CREATE TABLE IF NOT EXISTS pegawai ( nip TEXT PRIMARY KEY, nama TEXT NOT NULL, pangkat TEXT DEFAULT '', golongan TEXT DEFAULT '', jabatan TEXT DEFAULT '', unit_kerja TEXT DEFAULT '', nip_atasan TEXT DEFAULT '', ttd_file_id INTEGER, updated_at TEXT, updated_by TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_pegawai_atasan ON pegawai(nip_atasan)",
+  "CREATE TABLE IF NOT EXISTS files ( id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL, resource_type TEXT NOT NULL, format TEXT DEFAULT '', mime TEXT NOT NULL, bytes INTEGER DEFAULT 0, name TEXT, kind TEXT NOT NULL CHECK (kind IN ('ttd','dokumen','lampiran','bukti')), owner_nip TEXT DEFAULT '', created_at TEXT, created_by TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_nip)",
+  "CREATE TABLE IF NOT EXISTS dokumen ( id INTEGER PRIMARY KEY AUTOINCREMENT, file_id INTEGER NOT NULL, jenis TEXT, judul TEXT, nip TEXT DEFAULT '', nama TEXT DEFAULT '', tanggal TEXT, keterangan TEXT DEFAULT '', created_at TEXT, created_by TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_dokumen_nip ON dokumen(nip)",
+  "CREATE TABLE IF NOT EXISTS rhk ( id INTEGER PRIMARY KEY AUTOINCREMENT, nip TEXT NOT NULL, tahun INTEGER NOT NULL, uraian TEXT NOT NULL, created_at TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_rhk_nip ON rhk(nip, tahun)",
+  "CREATE TABLE IF NOT EXISTS jurnal ( id INTEGER PRIMARY KEY AUTOINCREMENT, nip TEXT NOT NULL, tanggal TEXT NOT NULL, rhk_id INTEGER, kegiatan TEXT NOT NULL, uraian TEXT NOT NULL, output TEXT DEFAULT '', volume REAL DEFAULT 0, satuan TEXT DEFAULT '', jam REAL DEFAULT 0, keterangan TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu','disetujui','dikembalikan')), catatan TEXT DEFAULT '', approved_by TEXT, approved_at TEXT, created_at TEXT, updated_at TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_jurnal_nip ON jurnal(nip, tanggal)",
+  "CREATE TABLE IF NOT EXISTS jurnal_lampiran ( jurnal_id INTEGER NOT NULL, file_id INTEGER NOT NULL, jenis TEXT NOT NULL CHECK (jenis IN ('spt','foto','lain')), PRIMARY KEY (jurnal_id, file_id) )",
+  "CREATE TABLE IF NOT EXISTS bukti ( token TEXT PRIMARY KEY, nip TEXT NOT NULL, bulan TEXT NOT NULL, rhk_id INTEGER, judul TEXT, file_id INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, created_at TEXT, created_by TEXT )",
+  "CREATE INDEX IF NOT EXISTS idx_bukti_nip ON bukti(nip)",
+  "CREATE TABLE IF NOT EXISTS log ( id INTEGER PRIMARY KEY AUTOINCREMENT, waktu TEXT, username TEXT, aksi TEXT, detail TEXT )",
+  "CREATE TABLE IF NOT EXISTS login_fail ( username TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL )"
+];

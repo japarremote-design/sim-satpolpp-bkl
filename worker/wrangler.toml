@@ -1,0 +1,20 @@
+name = "sipollpp-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sipollpp"
+database_id = "ISI_DATABASE_ID_DARI_WRANGLER_D1_CREATE"
+
+[vars]
+CLOUDINARY_CLOUD_NAME = "ISI_CLOUD_NAME"
+CLD_FOLDER = "sipollpp"
+# domain Vercel, pisahkan koma bila lebih dari satu
+ALLOWED_ORIGINS = "https://sipollpp.vercel.app"
+
+# Rahasia (jangan ditulis di sini) — set lewat:
+#   npx wrangler secret put CLOUDINARY_API_KEY
+#   npx wrangler secret put CLOUDINARY_API_SECRET
+#   npx wrangler secret put TOKEN_SECRET
+#   npx wrangler secret put SETUP_KEY

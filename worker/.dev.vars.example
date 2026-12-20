@@ -1,0 +1,5 @@
+# Salin jadi .dev.vars untuk uji lokal (jangan di-commit)
+CLOUDINARY_API_KEY=isi_api_key
+CLOUDINARY_API_SECRET=isi_api_secret
+TOKEN_SECRET=ganti_dengan_teks_acak_panjang
+SETUP_KEY=kode_setup

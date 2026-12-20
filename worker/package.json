@@ -1,0 +1,14 @@
+{
+  "name": "sipollpp-api",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute sipollpp --remote --file=schema.sql",
+    "db:init:local": "wrangler d1 execute sipollpp --local --file=schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  },
+  "private": true,
+  "type": "module"
+}
