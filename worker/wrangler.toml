@@ -4,8 +4,8 @@ compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "sipollpp"
-database_id = "ISI_DATABASE_ID_DARI_WRANGLER_D1_CREATE"
+database_name = "simsatpolpp"
+database_id = "56438830-036a-427f-a47d-a0d2d12ddea6"
 
 [vars]
 CLOUDINARY_CLOUD_NAME = "ISI_CLOUD_NAME"

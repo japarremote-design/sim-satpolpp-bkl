@@ -28,7 +28,7 @@ Role: **admin** (semua + hapus + pengguna), **operator** (kelola data), **pegawa
 3. Catat **Cloud name**, **API Key**, **API Secret** (Settings → API Keys).
 
 ## 2. Cloudflare Worker + D1 (lewat dashboard, tanpa terminal)
-1. dash.cloudflare.com → **Storage & Databases → D1 → Create** → nama `sipollpp` → salin **Database ID**.
+1. dash.cloudflare.com → **Storage & Databases → D1 → Create** → nama `simsatpolpp` → salin **Database ID**.
 2. Di GitHub, edit `worker/wrangler.toml`: isi `database_id`, `CLOUDINARY_CLOUD_NAME`, `ALLOWED_ORIGINS` (domain Vercel; isi belakangan juga boleh) → Commit.
 3. **Workers & Pages → Create → Import a repository** → pilih repo ini.
    - Project name: **`sipollpp-api`** (harus sama dengan `name` di wrangler.toml)
@@ -40,7 +40,7 @@ Role: **admin** (semua + hapus + pengguna), **operator** (kelola data), **pegawa
 Tabel database **dibuat otomatis** saat "Pemasangan pertama" — tidak perlu menjalankan schema.sql.
 Setiap commit ke GitHub otomatis men-deploy ulang Worker (dan Vercel).
 
-Alternatif lewat terminal: `cd worker && npm install && npx wrangler login && npx wrangler d1 create sipollpp`, isi wrangler.toml, `npx wrangler secret put …` (4 secret di atas), `npm run deploy`.
+Alternatif lewat terminal: `cd worker && npm install && npx wrangler login && npx wrangler d1 create simsatpolpp`, isi wrangler.toml, `npx wrangler secret put …` (4 secret di atas), `npm run deploy`.
 
 ## 3. Vercel
 Import repo → **Root Directory: `web`** → Environment Variable `VITE_API_URL` = URL Worker → Deploy.
