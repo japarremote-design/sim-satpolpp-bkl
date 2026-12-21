@@ -67,7 +67,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className="app">
         <header>
-          <div className="brand"><span className="logo">PP</span><div><b>SISATPOLPP</b><small>Satpol PP Kab. Bangkalan</small></div></div>
+          <div className="brand"><img className="logo" src="/logo.png" alt="Logo Satpol PP" /><div><b>SISATPOLPP</b><small>Satpol PP Kab. Bangkalan</small></div></div>
           <div className="who">
             {inFrame && <button className="ghost sm" onClick={() => window.open(window.location.href, '_blank', 'noopener')} title="Buka di tab baru">⤢ Layar penuh</button>}
             <span className="muted">{user.nama} · {user.role}</span>

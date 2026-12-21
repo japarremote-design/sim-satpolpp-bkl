@@ -19,7 +19,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="login">
       <form onSubmit={submit} className="card">
-        <div className="brand big"><span className="logo">PP</span><div><b>SISATPOLPP</b><small>Sistem Administrasi Dokumen<br />Satpol PP Kabupaten Bangkalan</small></div></div>
+        <div className="brand big"><img className="logo" src="/logo.png" alt="Logo Satpol PP" /><div><b>SISATPOLPP</b><small>Sistem Administrasi Dokumen<br />Satpol PP Kabupaten Bangkalan</small></div></div>
         {mode === 'login' ? (
           <label className="field"><span>Username / NIP</span><input value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" autoFocus /></label>
         ) : (
