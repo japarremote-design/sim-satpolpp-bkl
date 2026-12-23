@@ -31,7 +31,7 @@ export default function Penyimpanan() {
     <section>
       <div className="head">
         <h2>Penyimpanan</h2>
-        <p className="muted">Pantau jatah gratis Cloudinary & D1, lalu arsipkan dan bersihkan lampiran lama supaya tetap gratis.</p>
+        <p className="muted">Pantau kapasitas penyimpanan file & database, lalu arsipkan dan bersihkan lampiran lama agar ruang tetap lega.</p>
       </div>
       <div className="grid2 top">
         <div className="card form">
@@ -44,7 +44,7 @@ export default function Penyimpanan() {
               ) : (
                 <div className="alert err small">Data Cloudinary tidak terbaca{u.cloudinaryError ? `: ${u.cloudinaryError}` : ''}</div>
               )}
-              {c && <div className="muted small">Penyimpanan {fmtSize(c.storage || 0)} · bandwidth {fmtSize(c.bandwidth || 0)} · {c.objects ?? '-'} file · paket {c.plan || '-'}</div>}
+              {c && <div className="muted small">Penyimpanan {fmtSize(c.storage || 0)} · bandwidth {fmtSize(c.bandwidth || 0)} · {c.objects ?? '-'} file</div>}
               {u.d1Bytes != null && <Bar v={u.d1Bytes} max={u.d1Limit} label={`Database D1: ${fmtSize(u.d1Bytes)} dari 500 MB`} />}
               <table className="mini">
                 <tbody>

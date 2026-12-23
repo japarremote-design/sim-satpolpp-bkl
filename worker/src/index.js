@@ -3,7 +3,7 @@ import { hashPass, safeEq, signToken, readToken, randomToken, randomPass } from 
 import { SCHEMA } from './schema.js';
 import { signUpload, verifyUpload, fetchFile, destroy, bulkDestroy, usage, RAW_MIME, IMAGE_MIME } from './cld.js';
 
-const MAX_BYTES = 10 * 1024 * 1024; // batas paket gratis Cloudinary
+const MAX_BYTES = 10 * 1024 * 1024; // batas ukuran per file
 const KINDS = ['ttd', 'dokumen', 'lampiran', 'bukti'];
 
 class HttpError extends Error {
