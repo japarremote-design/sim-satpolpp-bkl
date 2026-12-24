@@ -10,6 +10,7 @@ import Pegawai from './pages/Pegawai.jsx';
 import Pengguna from './pages/Pengguna.jsx';
 import Kinerja from './pages/Kinerja.jsx';
 import Penyimpanan from './pages/Penyimpanan.jsx';
+import Sampah from './pages/Sampah.jsx';
 
 const MENU = [
   { id: 'kinerja', label: 'E-Kinerja Harian', icon: '📊', C: Kinerja, roles: ['admin', 'operator', 'pegawai'] },
@@ -20,6 +21,7 @@ const MENU = [
   { id: 'tempel', label: 'Tempel TTD', icon: '✍️', C: Tempel, roles: ['admin', 'operator'] },
   { id: 'pegawai', label: 'Data Pegawai', icon: '👥', C: Pegawai, roles: ['admin', 'operator'] },
   { id: 'pengguna', label: 'Pengguna & Akun', icon: '🔐', C: Pengguna, roles: ['admin', 'operator'] },
+  { id: 'sampah', label: 'Sampah', icon: '🗑️', C: Sampah, roles: ['admin'] },
   { id: 'simpan', label: 'Penyimpanan', icon: '💾', C: Penyimpanan, roles: ['admin'] },
   { id: 'pengguna', label: 'Akun Saya', icon: '🔐', C: Pengguna, roles: ['pegawai'] }
 ];

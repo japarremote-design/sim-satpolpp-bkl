@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS pegawai (
   nip_atasan TEXT DEFAULT '',
   ttd_file_id INTEGER,
   updated_at TEXT,
-  updated_by TEXT
+  updated_by TEXT,
+  deleted_at TEXT,
+  deleted_by TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pegawai_atasan ON pegawai(nip_atasan);
 
@@ -51,7 +53,9 @@ CREATE TABLE IF NOT EXISTS dokumen (
   tanggal TEXT,
   keterangan TEXT DEFAULT '',
   created_at TEXT,
-  created_by TEXT
+  created_by TEXT,
+  deleted_at TEXT,
+  deleted_by TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_dokumen_nip ON dokumen(nip);
 
@@ -82,7 +86,9 @@ CREATE TABLE IF NOT EXISTS jurnal (
   approved_by TEXT,
   approved_at TEXT,
   created_at TEXT,
-  updated_at TEXT
+  updated_at TEXT,
+  deleted_at TEXT,
+  deleted_by TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_jurnal_nip ON jurnal(nip, tanggal);
 
@@ -119,4 +125,9 @@ CREATE TABLE IF NOT EXISTS login_fail (
   username TEXT PRIMARY KEY,
   n INTEGER NOT NULL,
   until INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT
 );

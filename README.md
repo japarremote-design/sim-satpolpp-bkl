@@ -16,6 +16,7 @@
 | Tempel TTD | admin, operator | TTD otomatis di atas nama pada PDF (SPP/SPM SIPD, evaluasi kinerja, dll.) |
 | Data Pegawai | admin, operator | Impor Excel, atasan langsung, TTD |
 | Pengguna & Akun | admin | Akun admin/operator/pegawai, **buat akun semua pegawai** (username = NIP), log |
+| Sampah | admin | Data yang dihapus (dokumen, kegiatan e-Kinerja, pegawai) — **pulihkan** atau **hapus permanen** |
 | Penyimpanan | admin | Meteran jatah Cloudinary & D1, **arsip ZIP + bersihkan lampiran per bulan** |
 
 Role: **admin** (semua + hapus + pengguna), **operator** (kelola data), **pegawai** (isi jurnal sendiri; jika punya bawahan, otomatis bisa menyetujui).

@@ -109,7 +109,7 @@ function Jurnal({ initNip }) {
   }, [list]);
 
   const hapus = async (k) => {
-    if (!confirm('Hapus kegiatan ini beserta lampirannya?')) return;
+    if (!confirm('Hapus kegiatan ini?\n\nKegiatan dipindah ke Sampah. Admin masih bisa memulihkannya.')) return;
     try { await call('jurnal.delete', { id: k.id }); notify('Kegiatan dihapus'); load(); } catch (e) { notify(e.message, 'err'); }
   };
   const cabut = async (b) => {

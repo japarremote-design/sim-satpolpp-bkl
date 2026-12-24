@@ -31,7 +31,7 @@ export default function Arsip() {
   const unduh = aksi(async (d) => downloadBlob(await ambil(d), d.file_name, d.mime));
   const ttd = aksi(async (d) => openStamp({ bytes: await ambil(d), meta: d }));
   const hapus = aksi(async (d) => {
-    if (!confirm(`Hapus "${d.judul}"? File dipindah ke Sampah Google Drive.`)) return;
+    if (!confirm(`Hapus "${d.judul}"?\n\nDokumen dipindah ke Sampah dan masih bisa dipulihkan.`)) return;
     await call('dokumen.delete', { id: d.id }); notify('Dokumen dihapus'); load();
   });
 

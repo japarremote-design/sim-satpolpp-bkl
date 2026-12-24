@@ -52,7 +52,7 @@ async function loadUser(env, token) {
 }
 
 async function publicUser(env, u) {
-  const b = u.nip ? await one(env, 'SELECT COUNT(*) AS n FROM pegawai WHERE nip_atasan = ?', u.nip) : { n: 0 };
+  const b = u.nip ? await one(env, 'SELECT COUNT(*) AS n FROM pegawai WHERE nip_atasan = ? AND deleted_at IS NULL', u.nip) : { n: 0 };
   return { username: u.username, nama: u.nama, role: u.role, nip: u.nip || '', punya_bawahan: b.n > 0 };
 }
 
@@ -73,6 +73,7 @@ const canWrite = (u, nip) => isStaff(u) || (u.nip && u.nip === nip);
 async function canReadFile(env, u, f) {
   if (isStaff(u)) return true;
   if (!f.owner_nip) return false;
+  if (f.kind === 'dokumen' && !(await one(env, 'SELECT 1 FROM dokumen WHERE file_id = ? AND deleted_at IS NULL', f.id))) return false;
   if (u.nip === f.owner_nip) return true;
   if (f.kind === 'ttd' || f.kind === 'dokumen') return false;
   return isAtasanOf(env, u, f.owner_nip);
@@ -135,6 +136,7 @@ H['setup'] = async (env, b) => {
   if (!env.SETUP_KEY || !safeEq(String(b.key || ''), env.SETUP_KEY)) fail('Kode setup salah');
   // buat semua tabel bila belum ada (tidak perlu menjalankan schema.sql manual)
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
+  await run(env, "INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(SCHEMA_VERSION));
   const c = await one(env, 'SELECT COUNT(*) AS n FROM users');
   if (c.n > 0) fail('Setup sudah pernah dilakukan');
   const pass = String(b.password || '');
@@ -170,11 +172,12 @@ function normPegawai(o) {
 }
 const UPSERT_PEGAWAI = `INSERT INTO pegawai (nip, nama, pangkat, golongan, jabatan, unit_kerja, nip_atasan, updated_at, updated_by)
   VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(nip) DO UPDATE SET nama=excluded.nama, pangkat=excluded.pangkat, golongan=excluded.golongan,
-  jabatan=excluded.jabatan, unit_kerja=excluded.unit_kerja, nip_atasan=excluded.nip_atasan, updated_at=excluded.updated_at, updated_by=excluded.updated_by`;
+  jabatan=excluded.jabatan, unit_kerja=excluded.unit_kerja, nip_atasan=excluded.nip_atasan, updated_at=excluded.updated_at, updated_by=excluded.updated_by,
+  deleted_at=NULL, deleted_by=NULL`;
 const upsertStmt = (env, p, u) => env.DB.prepare(UPSERT_PEGAWAI).bind(p.nip, p.nama, p.pangkat, p.golongan, p.jabatan, p.unit_kerja, p.nip_atasan, now(), u.username);
 
 H['pegawai.list'] = (env) => all(env, `SELECT nip, nama, pangkat, golongan, jabatan, unit_kerja, nip_atasan,
-  (ttd_file_id IS NOT NULL) AS ada_ttd FROM pegawai ORDER BY nama`);
+  (ttd_file_id IS NOT NULL) AS ada_ttd FROM pegawai WHERE deleted_at IS NULL ORDER BY nama`);
 
 H['pegawai.save'] = async (env, b, u) => {
   needStaff(u);
@@ -205,7 +208,7 @@ H['pegawai.import'] = async (env, b, u) => {
   if (!rows.length) fail('Data kosong');
   if (rows.length > 2000) fail('Maksimal 2000 baris sekali impor');
   const list = rows.map(normPegawai);
-  const exist = new Set((await all(env, 'SELECT nip FROM pegawai')).map((r) => r.nip));
+  const exist = new Set((await all(env, 'SELECT nip FROM pegawai WHERE deleted_at IS NULL')).map((r) => r.nip));
   // satu query untuk semua baris (json_each) agar tidak melewati batas query per request
   const uniq = [...new Map(list.map((p) => [p.nip, p])).values()];
   await run(env, `INSERT INTO pegawai (nip, nama, pangkat, golongan, jabatan, unit_kerja, nip_atasan, updated_at, updated_by)
@@ -213,7 +216,8 @@ H['pegawai.import'] = async (env, b, u) => {
       json_extract(value,'$.jabatan'), json_extract(value,'$.unit_kerja'), json_extract(value,'$.nip_atasan'), ?, ?
     FROM json_each(?) WHERE true
     ON CONFLICT(nip) DO UPDATE SET nama=excluded.nama, pangkat=excluded.pangkat, golongan=excluded.golongan, jabatan=excluded.jabatan,
-      unit_kerja=excluded.unit_kerja, nip_atasan=excluded.nip_atasan, updated_at=excluded.updated_at, updated_by=excluded.updated_by`,
+      unit_kerja=excluded.unit_kerja, nip_atasan=excluded.nip_atasan, updated_at=excluded.updated_at, updated_by=excluded.updated_by,
+      deleted_at=NULL, deleted_by=NULL`,
     now(), u.username, JSON.stringify(uniq));
   const baru = uniq.filter((p) => !exist.has(p.nip)).length;
   await log(env, u.username, 'pegawai.import', `${baru} baru, ${uniq.length - baru} diubah`);
@@ -222,10 +226,13 @@ H['pegawai.import'] = async (env, b, u) => {
 
 H['pegawai.delete'] = async (env, b, u) => {
   needAdmin(u);
-  const p = await one(env, 'SELECT * FROM pegawai WHERE nip = ?', cleanNip(b.nip));
+  const p = await one(env, 'SELECT * FROM pegawai WHERE nip = ? AND deleted_at IS NULL', cleanNip(b.nip));
   if (!p) fail('Pegawai tidak ditemukan');
-  if (p.ttd_file_id) await removeFile(env, p.ttd_file_id);
-  await run(env, 'DELETE FROM pegawai WHERE nip = ?', p.nip);
+  // soft delete: data & TTD tetap disimpan, bisa dipulihkan dari menu Sampah; akun login ikut dinonaktifkan
+  await env.DB.batch([
+    env.DB.prepare('UPDATE pegawai SET deleted_at = ?, deleted_by = ? WHERE nip = ?').bind(now(), u.username, p.nip),
+    env.DB.prepare("UPDATE users SET active = 0 WHERE nip = ? AND role = 'pegawai'").bind(p.nip)
+  ]);
   await log(env, u.username, 'pegawai.hapus', p.nip);
   return true;
 };
@@ -327,6 +334,7 @@ H['dokumen.list'] = async (env, b, u) => {
   const where = [];
   const args = [];
   const nip = isStaff(u) ? cleanNip(b.nip) : u.nip || '#';
+  where.push('d.deleted_at IS NULL');
   if (nip) { where.push('d.nip = ?'); args.push(nip); }
   if (b.jenis) { where.push('d.jenis = ?'); args.push(String(b.jenis)); }
   const q = str(b.q, 80).toLowerCase();
@@ -341,10 +349,9 @@ H['dokumen.list'] = async (env, b, u) => {
 
 H['dokumen.delete'] = async (env, b, u) => {
   needAdmin(u);
-  const d = await one(env, 'SELECT * FROM dokumen WHERE id = ?', Number(b.id) || 0);
+  const d = await one(env, 'SELECT * FROM dokumen WHERE id = ? AND deleted_at IS NULL', Number(b.id) || 0);
   if (!d) fail('Dokumen tidak ditemukan');
-  await removeFile(env, d.file_id);
-  await run(env, 'DELETE FROM dokumen WHERE id = ?', d.id);
+  await run(env, 'UPDATE dokumen SET deleted_at = ?, deleted_by = ? WHERE id = ?', now(), u.username, d.id);
   await log(env, u.username, 'dokumen.hapus', String(d.id));
   return true;
 };
@@ -396,7 +403,7 @@ H['jurnal.list'] = async (env, b, u) => {
   const nip = cleanNip(b.nip);
   if (!isMonth(b.bulan)) fail('Bulan tidak valid');
   if (!(await canRead(env, u, nip))) fail('Tidak berhak');
-  return withLampiran(env, await all(env, 'SELECT * FROM jurnal WHERE nip = ? AND substr(tanggal,1,7) = ? ORDER BY tanggal, id', nip, b.bulan));
+  return withLampiran(env, await all(env, 'SELECT * FROM jurnal WHERE nip = ? AND substr(tanggal,1,7) = ? AND deleted_at IS NULL ORDER BY tanggal, id', nip, b.bulan));
 };
 
 H['jurnal.save'] = async (env, b, u) => {
@@ -419,7 +426,7 @@ H['jurnal.save'] = async (env, b, u) => {
   const vals = [j.tanggal, rhkId, kegiatan, uraian, str(j.output, 300), volume, str(j.satuan, 40), jam, str(j.keterangan, 500)];
   let id = Number(j.id) || 0;
   if (id) {
-    const old = await one(env, 'SELECT nip, status FROM jurnal WHERE id = ?', id);
+    const old = await one(env, 'SELECT nip, status FROM jurnal WHERE id = ? AND deleted_at IS NULL', id);
     if (!old || old.nip !== nip) fail('Jurnal tidak ditemukan');
     if (old.status === 'disetujui' && !isStaff(u)) fail('Kegiatan yang sudah disetujui tidak bisa diubah');
     await run(env, `UPDATE jurnal SET tanggal=?, rhk_id=?, kegiatan=?, uraian=?, output=?, volume=?, satuan=?, jam=?, keterangan=?,
@@ -449,15 +456,12 @@ H['jurnal.save'] = async (env, b, u) => {
 };
 
 H['jurnal.delete'] = async (env, b, u) => {
-  const j = await one(env, 'SELECT * FROM jurnal WHERE id = ?', Number(b.id) || 0);
+  const j = await one(env, 'SELECT * FROM jurnal WHERE id = ? AND deleted_at IS NULL', Number(b.id) || 0);
   if (!j) fail('Jurnal tidak ditemukan');
   if (!canWrite(u, j.nip)) fail('Tidak berhak');
   if (j.status === 'disetujui' && !isStaff(u)) fail('Kegiatan yang sudah disetujui tidak bisa dihapus');
-  await removeFiles(env, (await all(env, 'SELECT file_id FROM jurnal_lampiran WHERE jurnal_id = ?', j.id)).map((l) => l.file_id));
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM jurnal_lampiran WHERE jurnal_id = ?').bind(j.id),
-    env.DB.prepare('DELETE FROM jurnal WHERE id = ?').bind(j.id)
-  ]);
+  // soft delete: lampiran tetap disimpan agar bisa dipulihkan admin
+  await run(env, 'UPDATE jurnal SET deleted_at = ?, deleted_by = ? WHERE id = ?', now(), u.username, j.id);
   await log(env, u.username, 'jurnal.hapus', String(j.id));
   return true;
 };
@@ -468,11 +472,11 @@ H['jurnal.pending'] = async (env, b, u) => {
   let rows;
   if (b.semua && isStaff(u)) {
     rows = await all(env, `SELECT j.*, p.nama FROM jurnal j JOIN pegawai p ON p.nip = j.nip
-      WHERE substr(j.tanggal,1,7) = ? AND j.status = ? ORDER BY p.nama, j.tanggal`, b.bulan, status);
+      WHERE substr(j.tanggal,1,7) = ? AND j.status = ? AND j.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY p.nama, j.tanggal`, b.bulan, status);
   } else {
     if (!u.nip) return [];
     rows = await all(env, `SELECT j.*, p.nama FROM jurnal j JOIN pegawai p ON p.nip = j.nip
-      WHERE p.nip_atasan = ? AND substr(j.tanggal,1,7) = ? AND j.status = ? ORDER BY p.nama, j.tanggal`, u.nip, b.bulan, status);
+      WHERE p.nip_atasan = ? AND substr(j.tanggal,1,7) = ? AND j.status = ? AND j.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY p.nama, j.tanggal`, u.nip, b.bulan, status);
   }
   return withLampiran(env, rows);
 };
@@ -486,7 +490,7 @@ H['jurnal.approve'] = async (env, b, u) => {
   let n = 0;
   if (ids.length) {
     const rows = await all(env, `SELECT j.id, j.nip, p.nip_atasan FROM jurnal j JOIN pegawai p ON p.nip = j.nip
-      WHERE j.id IN (${ids.map(() => '?').join(',')})`, ...ids);
+      WHERE j.deleted_at IS NULL AND j.id IN (${ids.map(() => '?').join(',')})`, ...ids);
     const boleh = rows.filter((j) => u.role === 'admin' || (u.nip && j.nip_atasan === u.nip && j.nip !== u.nip)).map((j) => j.id);
     if (boleh.length) {
       await run(env, `UPDATE jurnal SET status = ?, catatan = ?, approved_by = ?, approved_at = ? WHERE id IN (${boleh.map(() => '?').join(',')})`,
@@ -505,8 +509,8 @@ H['jurnal.rekap'] = async (env, b, u) => {
   return all(env, `SELECT p.nip, p.nama, p.jabatan, COUNT(j.id) AS kegiatan, COALESCE(SUM(j.jam),0) AS jam,
     SUM(j.status='menunggu') AS menunggu, SUM(j.status='disetujui') AS disetujui, SUM(j.status='dikembalikan') AS dikembalikan,
     COUNT(DISTINCT j.tanggal) AS hari
-    FROM pegawai p LEFT JOIN jurnal j ON j.nip = p.nip AND substr(j.tanggal,1,7) = ?
-    GROUP BY p.nip ORDER BY p.nama`, b.bulan);
+    FROM pegawai p LEFT JOIN jurnal j ON j.nip = p.nip AND substr(j.tanggal,1,7) = ? AND j.deleted_at IS NULL
+    WHERE p.deleted_at IS NULL GROUP BY p.nip ORDER BY p.nama`, b.bulan);
 };
 
 H['laporan.data'] = async (env, b, u) => {
@@ -515,7 +519,7 @@ H['laporan.data'] = async (env, b, u) => {
   if (!(await canRead(env, u, nip))) fail('Tidak berhak');
   const p = await one(env, 'SELECT * FROM pegawai WHERE nip = ?', nip);
   if (!p) fail('Pegawai tidak ditemukan');
-  const where = ['nip = ?', 'substr(tanggal,1,7) = ?'];
+  const where = ['nip = ?', 'substr(tanggal,1,7) = ?', 'deleted_at IS NULL'];
   const args = [nip, b.bulan];
   if (b.rhk_id) { where.push('rhk_id = ?'); args.push(Number(b.rhk_id)); }
   if (b.hanyaDisetujui !== false) where.push("status = 'disetujui'");
@@ -589,9 +593,9 @@ H['arsip.list'] = async (env, b, u) => {
   const lampiran = await all(env, `SELECT l.file_id, l.jenis, f.name, f.mime, f.bytes, j.id AS jurnal_id, j.nip, j.tanggal, j.kegiatan,
       COALESCE(p.nama, j.nip) AS nama
     FROM jurnal_lampiran l JOIN jurnal j ON j.id = l.jurnal_id JOIN files f ON f.id = l.file_id LEFT JOIN pegawai p ON p.nip = j.nip
-    WHERE substr(j.tanggal,1,7) = ? ORDER BY nama, j.tanggal`, b.bulan);
+    WHERE substr(j.tanggal,1,7) = ? AND j.deleted_at IS NULL ORDER BY nama, j.tanggal`, b.bulan);
   const jurnal = await all(env, `SELECT j.*, COALESCE(p.nama, j.nip) AS nama FROM jurnal j LEFT JOIN pegawai p ON p.nip = j.nip
-    WHERE substr(j.tanggal,1,7) = ? ORDER BY nama, j.tanggal, j.id`, b.bulan);
+    WHERE substr(j.tanggal,1,7) = ? AND j.deleted_at IS NULL ORDER BY nama, j.tanggal, j.id`, b.bulan);
   return { lampiran, jurnal };
 };
 
@@ -610,6 +614,64 @@ H['arsip.purge'] = async (env, b, u) => {
   await run(env, `DELETE FROM jurnal_lampiran WHERE file_id IN (${sah.map(() => '?').join(',')})`, ...sah);
   await log(env, u.username, 'arsip.hapus', `${b.bulan}: ${n} lampiran`);
   return { dihapus: n };
+};
+
+/* ---- Sampah (soft delete) ---- */
+H['sampah.list'] = async (env, b, u) => {
+  needAdmin(u);
+  const [pegawai, dokumen, jurnal] = await Promise.all([
+    all(env, 'SELECT nip AS id, nama, jabatan, deleted_at, deleted_by FROM pegawai WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 300'),
+    all(env, `SELECT d.id, d.judul, d.jenis, d.nama, d.nip, d.deleted_at, d.deleted_by, f.name AS file_name, f.mime, f.bytes AS size, d.file_id
+      FROM dokumen d JOIN files f ON f.id = d.file_id WHERE d.deleted_at IS NOT NULL ORDER BY d.deleted_at DESC LIMIT 300`),
+    all(env, `SELECT j.id, j.nip, COALESCE(p.nama, j.nip) AS nama, j.tanggal, j.kegiatan, j.uraian, j.status, j.deleted_at, j.deleted_by,
+      (SELECT COUNT(*) FROM jurnal_lampiran l WHERE l.jurnal_id = j.id) AS lampiran
+      FROM jurnal j LEFT JOIN pegawai p ON p.nip = j.nip WHERE j.deleted_at IS NOT NULL ORDER BY j.deleted_at DESC LIMIT 300`)
+  ]);
+  return { pegawai, dokumen, jurnal };
+};
+
+const SAMPAH = {
+  pegawai: { table: 'pegawai', key: 'nip', id: (v) => cleanNip(v) },
+  dokumen: { table: 'dokumen', key: 'id', id: (v) => Number(v) || 0 },
+  jurnal: { table: 'jurnal', key: 'id', id: (v) => Number(v) || 0 }
+};
+
+H['sampah.restore'] = async (env, b, u) => {
+  needAdmin(u);
+  const t = SAMPAH[b.type];
+  if (!t) fail('Jenis data tidak valid');
+  const id = t.id(b.id);
+  const row = await one(env, `SELECT ${t.key} FROM ${t.table} WHERE ${t.key} = ? AND deleted_at IS NOT NULL`, id);
+  if (!row) fail('Data tidak ada di sampah');
+  await run(env, `UPDATE ${t.table} SET deleted_at = NULL, deleted_by = NULL WHERE ${t.key} = ?`, id);
+  if (b.type === 'pegawai') await run(env, "UPDATE users SET active = 1 WHERE nip = ? AND role = 'pegawai'", id);
+  await log(env, u.username, `sampah.pulihkan.${b.type}`, String(id));
+  return true;
+};
+
+H['sampah.purge'] = async (env, b, u) => {
+  needAdmin(u);
+  const t = SAMPAH[b.type];
+  if (!t) fail('Jenis data tidak valid');
+  const id = t.id(b.id);
+  const row = await one(env, `SELECT * FROM ${t.table} WHERE ${t.key} = ? AND deleted_at IS NOT NULL`, id);
+  if (!row) fail('Data tidak ada di sampah');
+  if (b.type === 'pegawai') {
+    if (row.ttd_file_id) await removeFiles(env, [row.ttd_file_id]);
+    await run(env, 'DELETE FROM pegawai WHERE nip = ?', id);
+  } else if (b.type === 'dokumen') {
+    await removeFiles(env, [row.file_id]);
+    await run(env, 'DELETE FROM dokumen WHERE id = ?', id);
+  } else {
+    const fids = (await all(env, 'SELECT file_id FROM jurnal_lampiran WHERE jurnal_id = ?', id)).map((l) => l.file_id);
+    if (fids.length) await removeFiles(env, fids);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM jurnal_lampiran WHERE jurnal_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM jurnal WHERE id = ?').bind(id)
+    ]);
+  }
+  await log(env, u.username, `sampah.hapus_permanen.${b.type}`, String(id));
+  return true;
 };
 
 /* ---- Pengguna ---- */
@@ -660,7 +722,7 @@ H['user.save'] = async (env, b, u) => {
 /** Buat akun untuk pegawai yang belum punya akun (username = NIP). Diproses bertahap agar hemat CPU Worker. */
 H['user.bulk'] = async (env, b, u) => {
   needAdmin(u);
-  const sisa = await all(env, `SELECT p.nip, p.nama FROM pegawai p WHERE NOT EXISTS
+  const sisa = await all(env, `SELECT p.nip, p.nama FROM pegawai p WHERE p.deleted_at IS NULL AND NOT EXISTS
     (SELECT 1 FROM users x WHERE x.nip = p.nip OR x.username = p.nip) ORDER BY p.nama`);
   const batch = sisa.slice(0, 3);
   const out = [];
@@ -681,6 +743,32 @@ H['log.list'] = async (env, b, u) => {
 };
 
 const PUBLIC = new Set(['login', 'setup']);
+
+/* ---------------- Migrasi skema (database lama) ---------------- */
+const MIGRASI_V2 = [ // soft delete
+  'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)',
+  'ALTER TABLE pegawai ADD COLUMN deleted_at TEXT', 'ALTER TABLE pegawai ADD COLUMN deleted_by TEXT',
+  'ALTER TABLE dokumen ADD COLUMN deleted_at TEXT', 'ALTER TABLE dokumen ADD COLUMN deleted_by TEXT',
+  'ALTER TABLE jurnal ADD COLUMN deleted_at TEXT', 'ALTER TABLE jurnal ADD COLUMN deleted_by TEXT'
+];
+const SCHEMA_VERSION = 2;
+let migrated = false;
+async function migrate(env) {
+  if (migrated) return;
+  let v = 1;
+  try { v = Number((await one(env, "SELECT value FROM meta WHERE key = 'schema'"))?.value || 1); } catch { /* tabel meta belum ada */ }
+  if (v < 2) {
+    for (const q of MIGRASI_V2) {
+      try { await run(env, q); } catch (e) {
+        const m = String(e?.message || e);
+        if (/no such table/i.test(m)) return; // database belum di-setup; tabel dibuat saat setup
+        if (!/duplicate column|already exists/i.test(m)) throw e;
+      }
+    }
+    await run(env, "INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(SCHEMA_VERSION));
+  }
+  migrated = true;
+}
 
 /* ---------------- Router ---------------- */
 function contentDisposition(name, inline = true) {
@@ -706,6 +794,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(env, req) });
     try {
+      await migrate(env);
       if (url.pathname === '/api' && req.method === 'POST') {
         let body;
         try { body = await req.json(); } catch { return json(env, req, { ok: false, error: 'Permintaan tidak valid' }, 400); }

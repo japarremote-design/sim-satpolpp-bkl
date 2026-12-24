@@ -23,7 +23,7 @@ export default function Pegawai() {
   }, [q, pegawai]);
 
   const hapus = async (p) => {
-    if (!confirm(`Hapus ${p.nama} (${p.nip}) beserta gambar TTD-nya?`)) return;
+    if (!confirm(`Hapus ${p.nama} (${p.nip})?\n\nPegawai dipindah ke Sampah dan akun loginnya dinonaktifkan. Masih bisa dipulihkan.`)) return;
     try { await call('pegawai.delete', { nip: p.nip }); notify('Pegawai dihapus'); reloadPegawai(); } catch (e) { notify(e.message, 'err'); }
   };
 
