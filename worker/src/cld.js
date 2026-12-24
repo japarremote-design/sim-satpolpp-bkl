@@ -59,7 +59,7 @@ export async function downloadUrl(env, f) {
 
 export async function fetchFile(env, f) {
   const res = await fetch(await downloadUrl(env, f));
-  if (!res.ok) throw new Error(`Cloudinary ${res.status}: ${(res.headers.get('x-cld-error') || '').slice(0, 200)}`);
+  if (!res.ok) throw new Error(`Gagal mengambil file dari penyimpanan (${res.status})`);
   return res;
 }
 
@@ -81,7 +81,7 @@ const basic = (env) => 'Basic ' + btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINA
 
 export async function usage(env) {
   const res = await fetch(`${api(env)}/v1_1/${env.CLOUDINARY_CLOUD_NAME}/usage`, { headers: { Authorization: basic(env) } });
-  if (!res.ok) throw new Error(`Cloudinary ${res.status}`);
+  if (!res.ok) throw new Error(`Penyimpanan file tidak merespons (${res.status})`);
   return res.json();
 }
 
@@ -97,7 +97,7 @@ export async function bulkDestroy(env, files) {
       const res = await fetch(`${api(env)}/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/${rt}/private?${q}`, {
         method: 'DELETE', headers: { Authorization: basic(env) }
       });
-      if (!res.ok) throw new Error(`Gagal menghapus di Cloudinary (${res.status})`);
+      if (!res.ok) throw new Error(`Gagal menghapus file di penyimpanan (${res.status})`);
     }
   }
 }

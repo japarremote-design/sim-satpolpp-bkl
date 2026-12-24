@@ -40,19 +40,19 @@ export default function Penyimpanan() {
           {u && (
             <>
               {c?.credits ? (
-                <Bar v={c.credits.usage} max={c.credits.limit} label={`Cloudinary: ${(+c.credits.usage).toFixed(2)} dari ${c.credits.limit} kredit/bulan`} />
+                <Bar v={c.credits.usage} max={c.credits.limit} label="Kuota penyimpanan file bulan ini" />
               ) : (
-                <div className="alert err small">Data Cloudinary tidak terbaca{u.cloudinaryError ? `: ${u.cloudinaryError}` : ''}</div>
+                <div className="alert err small">Data kuota penyimpanan file tidak terbaca{u.cloudinaryError ? `: ${u.cloudinaryError}` : ''}</div>
               )}
               {c && <div className="muted small">Penyimpanan {fmtSize(c.storage || 0)} · bandwidth {fmtSize(c.bandwidth || 0)} · {c.objects ?? '-'} file</div>}
-              {u.d1Bytes != null && <Bar v={u.d1Bytes} max={u.d1Limit} label={`Database D1: ${fmtSize(u.d1Bytes)} dari 500 MB`} />}
+              {u.d1Bytes != null && <Bar v={u.d1Bytes} max={u.d1Limit} label={`Database: ${fmtSize(u.d1Bytes)} dari 500 MB`} />}
               <table className="mini">
                 <tbody>
                   {u.files.map((f) => <tr key={f.kind}><td>{KIND[f.kind] || f.kind}</td><td>{f.jumlah} file</td><td>{fmtSize(f.bytes)}</td></tr>)}
                   {!u.files.length && <tr><td className="muted">Belum ada file</td></tr>}
                 </tbody>
               </table>
-              <p className="muted small">1 kredit Cloudinary ≈ 1 GB penyimpanan atau 1 GB unduhan. Jika mendekati penuh: arsipkan & bersihkan lampiran lama (di samping), atau ganti ke akun Cloudinary baru.</p>
+              <p className="muted small">Jika kuota mendekati penuh, arsipkan & bersihkan lampiran lama (di samping).</p>
             </>
           )}
         </div>
@@ -93,12 +93,12 @@ function Arsip({ onDone }) {
       const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
       downloadBlob(blob, `Arsip_E-Kinerja_${bulan}.zip`, 'application/zip');
       setTerunduh(true);
-      notify('ZIP terunduh. Pastikan file tersimpan sebelum menghapus dari Cloudinary.');
+      notify('ZIP terunduh. Pastikan file tersimpan sebelum menghapus dari server.');
     } catch (e) { notify(e.message, 'err'); } finally { setProg(null); }
   };
 
   const bersihkan = async () => {
-    if (!confirm(`Hapus ${data.lampiran.length} lampiran ${namaBulan(bulan)} dari Cloudinary?\n\nData teks jurnal, laporan & link bukti dukung TETAP ada. Lampiran hanya tersisa di ZIP yang sudah diunduh.`)) return;
+    if (!confirm(`Hapus ${data.lampiran.length} lampiran ${namaBulan(bulan)} dari server?\n\nData teks jurnal, laporan & link bukti dukung TETAP ada. Lampiran hanya tersisa di ZIP yang sudah diunduh.`)) return;
     const ids = data.lampiran.map((l) => l.file_id);
     let n = 0;
     try {
@@ -106,7 +106,7 @@ function Arsip({ onDone }) {
         setProg({ v: Math.min(i + 90, ids.length), m: ids.length, l: 'Menghapus…' });
         n += (await call('arsip.purge', { bulan, file_ids: ids.slice(i, i + 90) })).dihapus;
       }
-      notify(`${n} lampiran dihapus dari Cloudinary`);
+      notify(`${n} lampiran dihapus dari server`);
       setData(null); onDone();
     } catch (e) { notify(e.message, 'err'); } finally { setProg(null); }
   };
@@ -114,7 +114,7 @@ function Arsip({ onDone }) {
   return (
     <div className="card form">
       <h3>Arsip & bersihkan lampiran</h3>
-      <p className="muted small">Per bulan: unduh ZIP (Excel jurnal + semua SPT & foto, dikelompokkan per pegawai), lalu hapus lampirannya dari Cloudinary. Disarankan untuk bulan yang laporannya sudah selesai dinilai.</p>
+      <p className="muted small">Per bulan: unduh ZIP (Excel jurnal + semua SPT & foto, dikelompokkan per pegawai), lalu hapus lampirannya dari server. Disarankan untuk bulan yang laporannya sudah selesai dinilai.</p>
       <div className="row">
         <input type="month" value={bulan} onChange={(e) => { setBulan(e.target.value); setData(null); }} style={{ width: 170 }} />
         <button onClick={siapkan} disabled={!bulan || !!prog}>Periksa</button>
@@ -128,7 +128,7 @@ function Arsip({ onDone }) {
       {data && (
         <div className="row">
           <button className="primary" disabled={!!prog || !data.jurnal.length} onClick={unduh}>1. Unduh ZIP arsip</button>
-          <button className="danger" disabled={!!prog || !terunduh || !data.lampiran.length} onClick={bersihkan}>2. Hapus lampiran dari Cloudinary</button>
+          <button className="danger" disabled={!!prog || !terunduh || !data.lampiran.length} onClick={bersihkan}>2. Hapus lampiran dari server</button>
         </div>
       )}
       {data && !terunduh && data.lampiran.length > 0 && <small className="muted">Tombol hapus aktif setelah ZIP diunduh.</small>}
