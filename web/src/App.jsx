@@ -11,9 +11,11 @@ import Pengguna from './pages/Pengguna.jsx';
 import Kinerja from './pages/Kinerja.jsx';
 import Penyimpanan from './pages/Penyimpanan.jsx';
 import Sampah from './pages/Sampah.jsx';
+import Berkas from './pages/Berkas.jsx';
 
 const MENU = [
   { id: 'kinerja', label: 'E-Kinerja Harian', icon: '📊', C: Kinerja, roles: ['admin', 'operator', 'pegawai'] },
+  { id: 'berkas', label: 'Berkas Bulanan & QR', icon: '🎫', C: Berkas, roles: ['admin', 'operator', 'pegawai'] },
   { id: 'arsip', label: 'Arsip Dokumen', icon: '🗂️', C: Arsip, roles: ['admin', 'operator'] },
   { id: 'arsip', label: 'Dokumen Saya', icon: '🗂️', C: Arsip, roles: ['pegawai'] },
   { id: 'pecah', label: 'Pecah PDF BKD', icon: '✂️', C: Pecah, roles: ['admin', 'operator'] },
@@ -30,7 +32,9 @@ const inFrame = (() => { try { return window.self !== window.top; } catch { retu
 
 export default function App() {
   const [user, setUser] = useState(() => (getToken() ? savedUser() : null));
-  const [page, setPage] = useState('kinerja');
+  // tiket dari pindai QR (?tiket=KODE) → langsung buka menu Berkas Bulanan setelah login
+  const [tiketAwal, setTiketAwal] = useState(() => (new URLSearchParams(window.location.search).get('tiket') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
+  const [page, setPage] = useState(() => (tiketAwal ? 'berkas' : 'kinerja'));
   const [pegawai, setPegawai] = useState([]);
   const [toast, setToast] = useState(null);
   const [stampDoc, setStampDoc] = useState(null);
@@ -60,7 +64,7 @@ export default function App() {
     user, pegawai, reloadPegawai, notify,
     pegawaiByNip: (nip) => pegawai.find((p) => p.nip === nip),
     openStamp: (doc) => { setStampDoc(doc); setPage('tempel'); },
-    stampDoc, setStampDoc, go: setPage
+    stampDoc, setStampDoc, go: setPage, tiketAwal, setTiketAwal
   };
   const menu = MENU.filter((m) => m.roles.includes(user.role));
   const Cur = menu.find((m) => m.id === page)?.C || menu[0].C;

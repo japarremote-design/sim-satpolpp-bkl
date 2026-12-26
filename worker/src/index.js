@@ -709,6 +709,139 @@ H['sampah.purge'] = async (env, b, u) => {
   return true;
 };
 
+/* ---- Berkas bulanan (presensi + evaluasi kinerja) & tiket QR ---- */
+const KODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function kodeBaru() {
+  const r = crypto.getRandomValues(new Uint8Array(6));
+  return [...r].map((x) => KODE_ABC[x % KODE_ABC.length]).join('');
+}
+const persen = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null; };
+const BERKAS_SELECT = `SELECT b.*, p.nama, p.jabatan, p.nip_atasan AS atasan_kini, a.nama AS nama_atasan
+  FROM berkas b LEFT JOIN pegawai p ON p.nip = b.nip LEFT JOIN pegawai a ON a.nip = COALESCE(NULLIF(p.nip_atasan, ''), b.nip_atasan)`;
+
+/** atasan yang berhak menyetujui: atasan di data pegawai saat ini, atau atasan saat berkas dikirim */
+const atasanBerkas = (r) => r.atasan_kini || r.nip_atasan || '';
+const bisaSetujui = (u, r) => u.role === 'admin' || (!!u.nip && u.nip !== r.nip && (u.nip === r.atasan_kini || u.nip === r.nip_atasan));
+const bisaLihat = (u, r) => isStaff(u) || (!!u.nip && (u.nip === r.nip || u.nip === r.atasan_kini || u.nip === r.nip_atasan));
+
+async function berkasById(env, id) {
+  const r = await one(env, `${BERKAS_SELECT} WHERE b.id = ?`, Number(id) || 0);
+  if (!r) fail('Berkas tidak ditemukan');
+  return r;
+}
+const berkasOut = (u, r) => ({ ...r, atasan: atasanBerkas(r), boleh_setujui: bisaSetujui(u, r) && r.status === 'menunggu', milik: u.nip === r.nip });
+
+H['berkas.kirim'] = async (env, b, u) => {
+  const nip = isStaff(u) ? cleanNip(b.nip) : u.nip;
+  if (!nip) fail('Akun belum terhubung dengan NIP');
+  if (!isMonth(b.bulan)) fail('Bulan tidak valid');
+  const p = await one(env, 'SELECT * FROM pegawai WHERE nip = ? AND deleted_at IS NULL', nip);
+  if (!p) fail('Pegawai belum ada di data master');
+  const fp = await ownFile(env, u, b.file_presensi, 'bukti');
+  const fk = await ownFile(env, u, b.file_kinerja, 'bukti');
+  if (fp.id === fk.id) fail('File presensi dan e-kinerja tidak boleh sama');
+  const jam = persen(b.persen_jam);
+  if (jam === null) fail('Persentase jam kerja tidak valid');
+  const lama = await one(env, 'SELECT * FROM berkas WHERE nip = ? AND bulan = ?', nip, b.bulan);
+  if (lama && lama.status === 'disetujui' && u.role !== 'admin') fail('Berkas bulan ini sudah disetujui atasan. Hubungi admin bila perlu diubah.');
+  await run(env, 'UPDATE files SET owner_nip = ? WHERE id IN (?, ?)', nip, fp.id, fk.id);
+  const t = now();
+  let id, kode;
+  if (lama) {
+    await run(env, `UPDATE berkas SET nip_atasan = ?, persen_jam = ?, persen_hadir = ?, file_presensi = ?, file_kinerja = ?, status = 'menunggu',
+      catatan = '', updated_at = ?, created_by = ?, approved_at = NULL, approved_by = NULL WHERE id = ?`,
+      p.nip_atasan || '', jam, persen(b.persen_hadir), fp.id, fk.id, t, u.username, lama.id);
+    await removeFiles(env, [lama.file_presensi, lama.file_kinerja].filter((x) => x && x !== fp.id && x !== fk.id));
+    id = lama.id; kode = lama.kode;
+  } else {
+    for (let i = 0; i < 5 && !id; i++) {
+      kode = kodeBaru();
+      try {
+        const res = await run(env, `INSERT INTO berkas (kode, nip, bulan, nip_atasan, persen_jam, persen_hadir, file_presensi, file_kinerja, status, created_at, created_by, updated_at)
+          VALUES (?,?,?,?,?,?,?,?, 'menunggu', ?,?,?)`, kode, nip, b.bulan, p.nip_atasan || '', jam, persen(b.persen_hadir), fp.id, fk.id, t, u.username, t);
+        id = res.meta.last_row_id;
+      } catch (e) {
+        const m = String(e?.message || e);
+        if (/berkas\.kode/i.test(m)) continue; // kode kembar: buat ulang
+        if (/UNIQUE/i.test(m)) fail('Berkas bulan ini baru saja dikirim. Muat ulang halaman lalu coba lagi.');
+        throw e;
+      }
+    }
+    if (!id) fail('Gagal membuat kode tiket, coba lagi');
+  }
+  await log(env, u.username, lama ? 'berkas.revisi' : 'berkas.kirim', `${kode} ${nip} ${b.bulan}`);
+  return berkasOut(u, await berkasById(env, id));
+};
+
+H['berkas.get'] = async (env, b, u) => {
+  const kode = str(b.kode, 10).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const r = kode ? await one(env, `${BERKAS_SELECT} WHERE b.kode = ?`, kode) : await one(env, `${BERKAS_SELECT} WHERE b.id = ?`, Number(b.id) || 0);
+  if (!r || !bisaLihat(u, r)) fail('Tiket tidak ditemukan atau bukan wewenang Anda');
+  return berkasOut(u, r);
+};
+
+/** Cari tiket: kode, NIP/nama + bulan. Non-staff hanya melihat milik sendiri & bawahannya. */
+H['berkas.cari'] = async (env, b, u) => {
+  const where = [], args = [];
+  const kode = str(b.kode, 10).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (kode) { where.push('b.kode = ?'); args.push(kode); }
+  if (b.bulan) { if (!isMonth(b.bulan)) fail('Bulan tidak valid'); where.push('b.bulan = ?'); args.push(b.bulan); }
+  const nip = cleanNip(b.nip);
+  if (nip) { where.push('b.nip = ?'); args.push(nip); }
+  const q = str(b.q, 60).toLowerCase();
+  if (q) { where.push('(lower(p.nama) LIKE ? OR b.nip LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
+  if (b.status) { where.push('b.status = ?'); args.push(str(b.status, 20)); }
+  if (b.bawahan) { where.push('(p.nip_atasan = ? OR (b.nip_atasan = ? AND COALESCE(p.nip_atasan, \'\') = \'\'))'); args.push(u.nip || '#', u.nip || '#'); }
+  if (!isStaff(u)) { where.push('(b.nip = ? OR p.nip_atasan = ? OR b.nip_atasan = ?)'); args.push(u.nip || '#', u.nip || '#', u.nip || '#'); }
+  const rows = await all(env, `${BERKAS_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.bulan DESC, p.nama LIMIT 300`, ...args);
+  return rows.map((r) => berkasOut(u, r));
+};
+
+/** Rekap satu bulan untuk admin/operator: semua pegawai, termasuk yang belum mengirim */
+H['berkas.rekap'] = async (env, b, u) => {
+  needStaff(u);
+  if (!isMonth(b.bulan)) fail('Bulan tidak valid');
+  return all(env, `SELECT p.nip, p.nama, p.jabatan, p.nip_atasan, a.nama AS nama_atasan, b.id, b.kode, b.status, b.persen_jam, b.persen_hadir,
+      b.file_presensi, b.file_kinerja, b.updated_at, b.approved_at, b.catatan
+    FROM pegawai p LEFT JOIN berkas b ON b.nip = p.nip AND b.bulan = ? LEFT JOIN pegawai a ON a.nip = p.nip_atasan
+    WHERE p.deleted_at IS NULL ORDER BY p.nama`, b.bulan);
+};
+
+H['berkas.setujui'] = async (env, b, u) => {
+  const r = await berkasById(env, b.id);
+  if (!bisaSetujui(u, r)) fail('Hanya atasan langsung (atau admin) yang bisa menyetujui');
+  if (r.status !== 'menunggu') fail('Berkas ini tidak sedang menunggu persetujuan');
+  const fp = await ownFile(env, u, b.file_presensi, 'bukti');
+  const fk = await ownFile(env, u, b.file_kinerja, 'bukti');
+  await run(env, 'UPDATE files SET owner_nip = ? WHERE id IN (?, ?)', r.nip, fp.id, fk.id);
+  const res = await run(env, `UPDATE berkas SET file_presensi = ?, file_kinerja = ?, status = 'disetujui', catatan = ?, approved_at = ?, approved_by = ?, updated_at = ?
+    WHERE id = ? AND status = 'menunggu'`, fp.id, fk.id, str(b.catatan, 300), now(), u.username, now(), r.id);
+  if (!res.meta.changes) { await removeFiles(env, [fp.id, fk.id]); fail('Berkas sudah diproses orang lain'); }
+  await removeFiles(env, [r.file_presensi, r.file_kinerja]);
+  await log(env, u.username, 'berkas.setujui', `${r.kode} ${r.nip} ${r.bulan}`);
+  return berkasOut(u, await berkasById(env, r.id));
+};
+
+H['berkas.kembalikan'] = async (env, b, u) => {
+  const r = await berkasById(env, b.id);
+  if (!bisaSetujui(u, r)) fail('Hanya atasan langsung (atau admin) yang bisa mengembalikan');
+  if (r.status !== 'menunggu') fail('Berkas ini tidak sedang menunggu persetujuan');
+  const catatan = str(b.catatan, 300);
+  if (!catatan) fail('Tulis alasan dikembalikan');
+  await run(env, "UPDATE berkas SET status = 'dikembalikan', catatan = ?, approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?", catatan, u.username, now(), now(), r.id);
+  await log(env, u.username, 'berkas.kembalikan', `${r.kode} ${r.nip} ${r.bulan}`);
+  return berkasOut(u, await berkasById(env, r.id));
+};
+
+H['berkas.hapus'] = async (env, b, u) => {
+  const r = await berkasById(env, b.id);
+  if (u.role !== 'admin' && !(u.nip === r.nip && r.status !== 'disetujui')) fail('Tidak berhak menghapus berkas ini');
+  await removeFiles(env, [r.file_presensi, r.file_kinerja]);
+  await run(env, 'DELETE FROM berkas WHERE id = ?', r.id);
+  await log(env, u.username, 'berkas.hapus', `${r.kode} ${r.nip} ${r.bulan}`);
+  return true;
+};
+
 /* ---- Pengguna ---- */
 H['user.list'] = async (env, b, u) => {
   needAdmin(u);
@@ -786,21 +919,29 @@ const MIGRASI_V2 = [ // soft delete
   'ALTER TABLE dokumen ADD COLUMN deleted_at TEXT', 'ALTER TABLE dokumen ADD COLUMN deleted_by TEXT',
   'ALTER TABLE jurnal ADD COLUMN deleted_at TEXT', 'ALTER TABLE jurnal ADD COLUMN deleted_by TEXT'
 ];
-const SCHEMA_VERSION = 2;
+const MIGRASI_V3 = [ // berkas bulanan + tiket QR
+  "CREATE TABLE IF NOT EXISTS berkas ( id INTEGER PRIMARY KEY AUTOINCREMENT, kode TEXT NOT NULL UNIQUE, nip TEXT NOT NULL, bulan TEXT NOT NULL, nip_atasan TEXT DEFAULT '', persen_jam REAL, persen_hadir REAL, file_presensi INTEGER, file_kinerja INTEGER, status TEXT NOT NULL DEFAULT 'menunggu', catatan TEXT DEFAULT '', created_at TEXT, created_by TEXT, updated_at TEXT, approved_at TEXT, approved_by TEXT, UNIQUE (nip, bulan) )",
+  'CREATE INDEX IF NOT EXISTS idx_berkas_bulan ON berkas(bulan)',
+  'CREATE INDEX IF NOT EXISTS idx_berkas_atasan ON berkas(nip_atasan)'
+];
+const MIGRASI = [[2, MIGRASI_V2], [3, MIGRASI_V3]];
+const SCHEMA_VERSION = 3;
 let migrated = false;
 async function migrate(env) {
   if (migrated) return;
   let v = 1;
   try { v = Number((await one(env, "SELECT value FROM meta WHERE key = 'schema'"))?.value || 1); } catch { /* tabel meta belum ada */ }
-  if (v < 2) {
-    for (const q of MIGRASI_V2) {
+  for (const [ver, qs] of MIGRASI) {
+    if (v >= ver) continue;
+    for (const q of qs) {
       try { await run(env, q); } catch (e) {
         const m = String(e?.message || e);
         if (/no such table/i.test(m)) return; // database belum di-setup; tabel dibuat saat setup
         if (!/duplicate column|already exists/i.test(m)) throw e;
       }
     }
-    await run(env, "INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(SCHEMA_VERSION));
+    await run(env, "INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(ver));
+    v = ver;
   }
   migrated = true;
 }

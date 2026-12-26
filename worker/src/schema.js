@@ -15,6 +15,9 @@ export const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS jurnal_lampiran ( jurnal_id INTEGER NOT NULL, file_id INTEGER NOT NULL, jenis TEXT NOT NULL CHECK (jenis IN ('spt','foto','lain')), PRIMARY KEY (jurnal_id, file_id) )",
   "CREATE TABLE IF NOT EXISTS bukti ( token TEXT PRIMARY KEY, nip TEXT NOT NULL, bulan TEXT NOT NULL, rhk_id INTEGER, judul TEXT, file_id INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, created_at TEXT, created_by TEXT )",
   "CREATE INDEX IF NOT EXISTS idx_bukti_nip ON bukti(nip)",
+  "CREATE TABLE IF NOT EXISTS berkas ( id INTEGER PRIMARY KEY AUTOINCREMENT, kode TEXT NOT NULL UNIQUE, nip TEXT NOT NULL, bulan TEXT NOT NULL, nip_atasan TEXT DEFAULT '', persen_jam REAL, persen_hadir REAL, file_presensi INTEGER, file_kinerja INTEGER, status TEXT NOT NULL DEFAULT 'menunggu', catatan TEXT DEFAULT '', created_at TEXT, created_by TEXT, updated_at TEXT, approved_at TEXT, approved_by TEXT, UNIQUE (nip, bulan) )",
+  "CREATE INDEX IF NOT EXISTS idx_berkas_bulan ON berkas(bulan)",
+  "CREATE INDEX IF NOT EXISTS idx_berkas_atasan ON berkas(nip_atasan)",
   "CREATE TABLE IF NOT EXISTS log ( id INTEGER PRIMARY KEY AUTOINCREMENT, waktu TEXT, username TEXT, aksi TEXT, detail TEXT )",
   "CREATE TABLE IF NOT EXISTS login_fail ( username TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL )",
   "CREATE TABLE IF NOT EXISTS meta ( key TEXT PRIMARY KEY, value TEXT )"

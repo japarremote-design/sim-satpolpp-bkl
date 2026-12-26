@@ -113,6 +113,29 @@ CREATE TABLE IF NOT EXISTS bukti (
 );
 CREATE INDEX IF NOT EXISTS idx_bukti_nip ON bukti(nip);
 
+-- Berkas bulanan (PDF presensi + PDF evaluasi kinerja) dengan tiket QR untuk persetujuan atasan
+CREATE TABLE IF NOT EXISTS berkas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kode TEXT NOT NULL UNIQUE,
+  nip TEXT NOT NULL,
+  bulan TEXT NOT NULL,
+  nip_atasan TEXT DEFAULT '',
+  persen_jam REAL,
+  persen_hadir REAL,
+  file_presensi INTEGER,
+  file_kinerja INTEGER,
+  status TEXT NOT NULL DEFAULT 'menunggu',
+  catatan TEXT DEFAULT '',
+  created_at TEXT,
+  created_by TEXT,
+  updated_at TEXT,
+  approved_at TEXT,
+  approved_by TEXT,
+  UNIQUE (nip, bulan)
+);
+CREATE INDEX IF NOT EXISTS idx_berkas_bulan ON berkas(bulan);
+CREATE INDEX IF NOT EXISTS idx_berkas_atasan ON berkas(nip_atasan);
+
 CREATE TABLE IF NOT EXISTS log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   waktu TEXT,

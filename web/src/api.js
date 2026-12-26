@@ -50,7 +50,7 @@ export async function getTtd(nips) {
   for (let i = 0; i < need.length; i += 20) {
     const part = need.slice(i, i + 20);
     const m = await call('ttd.get', { nips: part });
-    part.forEach((n) => (ttdCache[n] = m[n] || null));
+    part.forEach((n) => { if (m[n]) ttdCache[n] = m[n]; }); // yang belum punya TTD tidak di-cache, agar TTD baru langsung terbaca
   }
   const out = {};
   nips.forEach((n) => (out[n] = ttdCache[n] || null));

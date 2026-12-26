@@ -10,6 +10,7 @@
 | Menu | Untuk | Fungsi |
 |---|---|---|
 | E-Kinerja Harian | semua | Jurnal harian per RHK SKP + lampiran SPT & foto, persetujuan atasan, rekap bulanan, cetak laporan PDF, **link bukti dukung** untuk e-Kinerja MyASN |
+| Berkas Bulanan & QR | semua | Unggah PDF rekap presensi SIMPEG + dokumen evaluasi kinerja; % jam kerja terbaca otomatis; TTD pegawai (bisa digambar di layar) tertempel otomatis; **tiket QR + kode 6 karakter**; atasan setujui → TTD atasan tertempel; cari tiket per nama/NIP/kode; rekap bulanan + Excel + ZIP |
 | Arsip Dokumen / Dokumen Saya | admin, operator / pegawai | Unggah, cari, lihat, unduh, tempel TTD. Pegawai hanya melihat dokumen atas namanya |
 | Pecah PDF BKD | admin, operator | PDF gabungan → 1 file per pegawai (NIP terbaca otomatis) |
 | Pembuatan Surat | admin, operator | Surat Pernyataan tidak e-presensi, **Surat Tugas / Surat Perintah Tugas** (A4/F4, lampiran daftar nama otomatis), **SPD**, **Berkas Cuti** (surat pengantar, konsep surat izin cuti, formulir cuti BKN), pengaturan kop & penanda tangan |

@@ -4,7 +4,7 @@ import writeExcelFile from 'write-excel-file/browser';
 import { useApp } from '../ctx.js';
 import { call, getTtd, forgetTtd, uploadFile } from '../api.js';
 import { dataUrlToBytes } from '../lib/stamp.js';
-import { Modal, PilihPegawai, Field, Progress } from '../components.jsx';
+import { Modal, PilihPegawai, Field, Progress, SignPad } from '../components.jsx';
 import { prosesTtd } from '../lib/ttd.js';
 
 const KOLOM = ['nip', 'nama', 'pangkat', 'golongan', 'jabatan', 'unit_kerja', 'nip_atasan'];
@@ -152,6 +152,7 @@ export function FormTtd({ p, onClose, onSaved }) {
   const [ambang, setAmbang] = useState(185);
   const [hasil, setHasil] = useState(null);
   const [busy, setBusy] = useState(0);
+  const [gambar, setGambar] = useState(false);
 
   useEffect(() => {
     if (p.ada_ttd) getTtd([p.nip]).then((m) => setLama(m[p.nip])).catch(() => setLama(null));
@@ -185,12 +186,17 @@ export function FormTtd({ p, onClose, onSaved }) {
         </div>
         <div>
           <div className="muted small">TTD baru</div>
-          <div className="ttd-box checker">{hasil ? <img src={hasil} alt="" /> : <span className="muted">Pilih foto/scan TTD</span>}</div>
+          <div className="ttd-box checker">{hasil ? <img src={hasil} alt="" /> : <span className="muted">Gambar atau pilih foto TTD</span>}</div>
         </div>
       </div>
-      <label className="btn block">Pilih foto TTD (tanda tangan di kertas putih)
-        <input type="file" hidden accept="image/*" onChange={(e) => { const f = e.target.files[0]; setFile(f); proses(f); e.target.value = ''; }} />
-      </label>
+      {gambar ? <SignPad onDone={(d) => { setHasil(d); setFile(null); setGambar(false); }} onCancel={() => setGambar(false)} /> : (
+        <div className="grid2">
+          <button type="button" className="block" onClick={() => setGambar(true)}>✍️ Tanda tangan langsung di layar</button>
+          <label className="btn block">📷 Foto / scan TTD di kertas
+            <input type="file" hidden accept="image/*" onChange={(e) => { const f = e.target.files[0]; setFile(f); proses(f); e.target.value = ''; }} />
+          </label>
+        </div>
+      )}
       {file && (
         <Field label={`Kepekaan pembersih latar: ${ambang}`} hint="Geser ke kiri kalau latar masih kotor, ke kanan kalau goresan TTD hilang.">
           <input type="range" min="120" max="235" value={ambang} onChange={(e) => setAmbang(+e.target.value)} onPointerUp={() => proses(file, ambang)} onKeyUp={() => proses(file, ambang)} />
