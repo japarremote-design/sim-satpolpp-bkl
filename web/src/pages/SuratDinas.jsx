@@ -257,16 +257,17 @@ export function PengaturanSurat({ set, onSaved }) {
     <div className="card form narrow wide-ok">
       <h3>Kop surat</h3>
       <div className="row">
-        <img src={f.logo || '/logo.png'} alt="" style={{ width: 64, height: 64, objectFit: 'contain', background: '#fff', border: '1px solid var(--line)', borderRadius: 8 }} />
+        <img src={f.logo || '/logo-pemkab.png'} alt="" style={{ width: 64, height: 64, objectFit: 'contain', background: '#fff', border: '1px solid var(--line)', borderRadius: 8 }} />
         <div className="form">
-          <label className="btn sm">Ganti logo kop (mis. logo Pemkab)<input type="file" hidden accept="image/png,image/jpeg" onChange={async (e) => { const fl = e.target.files[0]; if (fl) setF({ ...f, logo: await kecilkanLogo(fl) }); e.target.value = ''; }} /></label>
-          {f.logo && <button className="sm" onClick={() => setF({ ...f, logo: '' })}>Pakai logo Satpol PP</button>}
+          <label className="btn sm">Ganti logo kop<input type="file" hidden accept="image/png,image/jpeg" onChange={async (e) => { const fl = e.target.files[0]; if (fl) setF({ ...f, logo: await kecilkanLogo(fl) }); e.target.value = ''; }} /></label>
+          {f.logo && <button className="sm" onClick={() => setF({ ...f, logo: '' })}>Pakai logo bawaan (Pemkab Bangkalan)</button>}
         </div>
       </div>
       <Field label="Baris 1"><input value={f.kop1} onChange={ev('kop1')} /></Field>
       <Field label="Baris 2 (nama instansi)"><input value={f.kop2} onChange={ev('kop2')} /></Field>
       <Field label="Alamat"><input value={f.alamat} onChange={ev('alamat')} placeholder="Jl. … No. … Bangkalan 691…" /></Field>
-      <Field label="Telepon / email / laman"><input value={f.kontak} onChange={ev('kontak')} placeholder="Telp. (031) … | Email: …" /></Field>
+      <Field label="Telepon & laman"><input value={f.kontak} onChange={ev('kontak')} /></Field>
+      <Field label="Pos-el"><input value={f.kontak2 || ''} onChange={ev('kontak2')} /></Field>
       <h3>Isian bawaan</h3>
       <Field label="Tempat surat dikeluarkan"><input value={f.tempat} onChange={ev('tempat')} /></Field>
       <Field label="Penanda tangan Surat Tugas"><PilihPegawai value={f.ttd_nip} onChange={(v) => setF({ ...f, ttd_nip: v })} /></Field>

@@ -618,7 +618,8 @@ H['arsip.purge'] = async (env, b, u) => {
 
 /* ---- Pengaturan surat (kop, penandatangan) ---- */
 const PENGATURAN_DEFAULT = {
-  kop1: 'PEMERINTAH KABUPATEN BANGKALAN', kop2: 'SATUAN POLISI PAMONG PRAJA', alamat: '', kontak: '', logo: '',
+  kop1: 'PEMERINTAH KABUPATEN BANGKALAN', kop2: 'SATUAN POLISI PAMONG PRAJA', alamat: 'Jalan Soekarno Hatta No. 41 Bangkalan 69116',
+  kontak: 'Telepon (031) 3099130 Laman https://satpolpp.bangkalankab.go.id', kontak2: 'Pos-el : satpolpp@bangkalankab.go.id', logo: '',
   tempat: 'Bangkalan', ttd_nip: '', ttd_jabatan: 'KEPALA SATUAN POLISI PAMONG PRAJA\nKABUPATEN BANGKALAN',
   ppk_nip: '', ppk_label: 'Pejabat Pembuat Komitmen', instansi: 'Satuan Polisi Pamong Praja Kabupaten Bangkalan', akun: ''
 };
@@ -627,7 +628,10 @@ H['pengaturan.get'] = async (env, b, u) => {
   const r = await one(env, "SELECT value FROM meta WHERE key = 'pengaturan'");
   let v = {};
   try { v = JSON.parse(r?.value || '{}'); } catch { /* */ }
-  return { ...PENGATURAN_DEFAULT, ...v };
+  // isian kosong memakai nilai bawaan
+  const out = { ...PENGATURAN_DEFAULT };
+  for (const [k, x] of Object.entries(v)) if (x !== '' && x != null) out[k] = x;
+  return out;
 };
 H['pengaturan.save'] = async (env, b, u) => {
   needAdmin(u);

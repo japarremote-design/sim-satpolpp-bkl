@@ -30,45 +30,50 @@ export async function baruDoc(judul) {
   const font = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);
   const italic = await doc.embedFont(StandardFonts.TimesRomanItalic);
-  return { doc, font, bold, italic };
+  const sans = await doc.embedFont(StandardFonts.Helvetica);
+  const sansB = await doc.embedFont(StandardFonts.HelveticaBold);
+  return { doc, font, bold, italic, sans, sansB };
 }
 
 let logoDefault = null;
 async function bytesLogo(set) {
   if (set.logo) return { bytes: dataUrlToBytes(set.logo), png: set.logo.startsWith('data:image/png') };
   if (!logoDefault) {
-    try { logoDefault = new Uint8Array(await (await fetch('/logo.png')).arrayBuffer()); } catch { logoDefault = new Uint8Array(); }
+    try { logoDefault = new Uint8Array(await (await fetch('/logo-pemkab.png')).arrayBuffer()); } catch { logoDefault = new Uint8Array(); }
   }
   return logoDefault.length ? { bytes: logoDefault, png: true } : null;
 }
 
-/** Gambar kop surat; kembalikan posisi y di bawah garis kop */
+/** Gambar kop surat (format kop resmi: logo Pemkab di kiri, teks rata tengah, garis bawah); kembalikan y di bawah garis */
 export async function kop(ctx, page, set) {
-  const { doc, font, bold } = ctx;
+  const { doc, sans, sansB } = ctx;
   const W = page.getWidth(), H = page.getHeight();
   const left = 20 * MM, right = W - 15 * MM;
-  let y = H - 12 * MM;
+  const topY = H - 12 * MM;
   const lg = await bytesLogo(set);
+  let logoW = 0;
   if (lg) {
     try {
       const img = lg.png ? await doc.embedPng(lg.bytes) : await doc.embedJpg(lg.bytes);
-      const h = 72, w = (img.width / img.height) * h;
-      page.drawImage(img, { x: left, y: y - h, width: w, height: h });
+      const h = 80, w = (img.width / img.height) * h;
+      page.drawImage(img, { x: left + 4, y: topY - h - 2, width: w, height: h });
+      logoW = w;
     } catch { /* logo rusak: lewati */ }
   }
-  const cx = (left + 30 + right) / 2;
+  const cx = (left + logoW + 10 + right) / 2;
+  let y = topY;
   const center = (t, size, f) => {
     t = clean(t); if (!t) return;
-    page.drawText(t, { x: cx - f.widthOfTextAtSize(t, size) / 2, y, size, font: f });
+    let s = size;
+    while (f.widthOfTextAtSize(t, s) > right - left - logoW - 20 && s > 7) s -= 0.5;
+    page.drawText(t, { x: cx - f.widthOfTextAtSize(t, s) / 2, y, size: s, font: f });
   };
-  y -= 14; center(set.kop1, 13.5, bold);
-  y -= 19; center(set.kop2, 16.5, bold);
-  if (set.alamat) { y -= 14; center(set.alamat, 10, font); }
-  if (set.kontak) { y -= 12; center(set.kontak, 10, font); }
-  y = Math.min(y - 10, H - 12 * MM - 78);
-  page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 2.2, color: rgb(0, 0, 0) });
-  page.drawLine({ start: { x: left, y: y - 3 }, end: { x: right, y: y - 3 }, thickness: 0.7, color: rgb(0, 0, 0) });
-  return y - 3;
+  y -= 14; center(set.kop1, 13, sans);
+  y -= 19; center(set.kop2, 17.5, sansB);
+  for (const t of [set.alamat, set.kontak, set.kontak2]) if (t) { y -= 14; center(t, 10.5, sans); }
+  y = Math.min(y - 9, topY - 90);
+  page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 1.6, color: rgb(0, 0, 0) });
+  return y - 2;
 }
 
 /**
