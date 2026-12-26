@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../ctx.js';
 import { call, getTtd, simpanDokumen } from '../api.js';
 import { PilihPegawai, Field, Progress } from '../components.jsx';
-import { buatSuratTugas } from '../lib/suratTugas.js';
+import { buatSuratTugas, JUDUL_ST, BATAS_KEPADA } from '../lib/suratTugas.js';
 import { buatSPD } from '../lib/spd.js';
 import { todayISO } from '../lib/terbilang.js';
 import { downloadBlob, openBlob } from '../lib/files.js';
@@ -56,8 +56,9 @@ async function ambilTtd(nips, pakai, notify) {
 export function SuratTugas({ set, onSpd }) {
   const { pegawaiByNip, notify } = useApp();
   const [f, setF] = useState({
-    nomor: '', dasar: '', pegawai: [], untuk: '', tempat: set.tempat || 'Bangkalan', tanggal: todayISO(),
-    ttdNip: set.ttd_nip || '', jabatan: set.ttd_jabatan || '', ttd: true
+    judul: JUDUL_ST[0], kertas: 'A4', nomor: '', dasar: '', pegawai: [], untuk: '', penutup: false,
+    judulLampiran: 'DAFTAR NAMA PEGAWAI\nSATUAN POLISI PAMONG PRAJA KABUPATEN BANGKALAN',
+    tempat: set.tempat || 'Bangkalan', tanggal: todayISO(), ttdNip: set.ttd_nip || '', jabatan: set.ttd_jabatan || '', ttd: true
   });
   const { pdf, url, tampil } = useHasil();
   const [busy, setBusy] = useState('');
@@ -67,23 +68,23 @@ export function SuratTugas({ set, onSpd }) {
 
   const buat = async () => {
     if (!f.pegawai.length) return notify('Pilih minimal satu pegawai yang ditugaskan', 'err');
-    if (!baris(f.untuk).length) return notify('Isi kolom "Untuk"', 'err');
+    if (!f.untuk.trim()) return notify('Isi kolom "Untuk"', 'err');
     setBusy('Menyusun surat…');
     try {
       const m = await ambilTtd([f.ttdNip], f.ttd, notify);
       tampil(await buatSuratTugas({
-        set, nomor: f.nomor, dasar: baris(f.dasar), pegawai: f.pegawai.map(pegawaiByNip), untuk: baris(f.untuk),
-        tempat: f.tempat, tanggal: f.tanggal, penandatangan, jabatanTtd: f.jabatan, ttdImg: m[f.ttdNip]
+        set, judul: f.judul, kertas: f.kertas, nomor: f.nomor, dasar: baris(f.dasar), pegawai: f.pegawai.map(pegawaiByNip), untuk: f.untuk,
+        penutup: f.penutup, judulLampiran: f.judulLampiran, tempat: f.tempat, tanggal: f.tanggal, penandatangan, jabatanTtd: f.jabatan, ttdImg: m[f.ttdNip]
       }));
     } catch (e) { notify(e.message, 'err'); } finally { setBusy(''); }
   };
-  const nama = () => `Surat_Tugas_${safe(f.nomor) || f.tanggal}.pdf`;
+  const nama = () => `${f.judul === 'SURAT TUGAS' ? 'Surat_Tugas' : 'Surat_Perintah_Tugas'}_${safe(f.nomor) || f.tanggal}.pdf`;
   const simpan = async () => {
     setBusy('Menyimpan…');
     try {
       const peg = f.pegawai.map(pegawaiByNip);
       await simpanDokumen(pdf, nama(), 'application/pdf', {
-        jenis: 'Surat Tugas', judul: `Surat Tugas ${f.nomor || ''}`.trim(), nip: peg[0]?.nip, nama: peg[0]?.nama,
+        jenis: 'Surat Tugas', judul: `${f.judul === 'SURAT TUGAS' ? 'Surat Tugas' : 'Surat Perintah Tugas'} ${f.nomor || ''}`.trim(), nip: peg[0]?.nip, nama: peg[0]?.nama,
         tanggal: f.tanggal, keterangan: peg.map((p) => p?.nama).join(', ').slice(0, 290)
       });
       notify('Surat tugas tersimpan di Arsip');
@@ -93,10 +94,20 @@ export function SuratTugas({ set, onSpd }) {
   return (
     <div className="split">
       <div className="card form">
+        <div className="grid2">
+          <Field label="Judul surat"><select value={f.judul} onChange={ev('judul')}>{JUDUL_ST.map((j) => <option key={j}>{j}</option>)}</select></Field>
+          <Field label="Ukuran kertas"><select value={f.kertas} onChange={ev('kertas')}><option value="A4">A4</option><option value="F4">F4 / Folio</option></select></Field>
+        </div>
         <Field label="Nomor surat"><input value={f.nomor} onChange={ev('nomor')} placeholder="800.1.11.1/…/433.110/2026" /></Field>
-        <Field label="Dasar (satu poin per baris)"><textarea rows="3" value={f.dasar} onChange={ev('dasar')} placeholder={'Peraturan / undangan / disposisi yang menjadi dasar…'} /></Field>
-        <Field label="Kepada (pegawai yang ditugaskan)"><MultiPegawai value={f.pegawai} onChange={(v) => upd('pegawai', v)} /></Field>
-        <Field label="Untuk (satu poin per baris)"><textarea rows="3" value={f.untuk} onChange={ev('untuk')} placeholder={'Melaksanakan … di … pada tanggal …\nMelaporkan hasil pelaksanaan tugas kepada pimpinan.'} /></Field>
+        <Field label="Dasar (satu poin per baris)"><textarea rows="3" value={f.dasar} onChange={ev('dasar')} placeholder={'Surat dari … Nomor … tanggal …\nPeraturan Daerah Kabupaten Bangkalan Nomor …'} /></Field>
+        <Field label="Kepada (pegawai yang ditugaskan)" hint={`Lebih dari ${BATAS_KEPADA} orang otomatis jadi "(Daftar Nama Terlampir)" + lembar lampiran.`}><MultiPegawai value={f.pegawai} onChange={(v) => upd('pegawai', v)} /></Field>
+        {f.pegawai.length > BATAS_KEPADA && (
+          <Field label="Judul daftar lampiran"><textarea rows="2" value={f.judulLampiran} onChange={ev('judulLampiran')} /></Field>
+        )}
+        <Field label="Untuk" hint='Tulis kalimat tugasnya. Rincian bisa per baris dengan titik dua, mis. "Hari : Senin", "Pukul : 08.00 WIB", "Lokasi : …".'>
+          <textarea rows="5" value={f.untuk} onChange={ev('untuk')} placeholder={'Mengikuti Rapat … yang dilaksanakan pada :\nHari/Tanggal : Senin, 20 Oktober 2025\nPukul : 08.00 WIB\nTempat : Ruang Rapat …'} />
+        </Field>
+        <label className="check"><input type="checkbox" checked={f.penutup} onChange={ev('penutup')} /> Tambah kalimat penutup ("Demikian … dipergunakan sebagaimana mestinya.")</label>
         <div className="grid2">
           <Field label="Dikeluarkan di"><input value={f.tempat} onChange={ev('tempat')} /></Field>
           <Field label="Tanggal"><input type="date" value={f.tanggal} onChange={ev('tanggal')} /></Field>
@@ -118,7 +129,7 @@ export function SuratTugas({ set, onSpd }) {
         {f.pegawai.length > 0 && (
           <button onClick={() => onSpd({
             pelaksana: f.pegawai, maksud: baris(f.untuk)[0] || '', tanggal: f.tanggal,
-            keterangan: f.nomor ? `Surat Tugas Nomor ${f.nomor} tanggal ${f.tanggal.split('-').reverse().join('-')}` : ''
+            keterangan: f.nomor ? `${f.judul === 'SURAT TUGAS' ? 'Surat Tugas' : 'Surat Perintah Tugas'} Nomor ${f.nomor} tanggal ${f.tanggal.split('-').reverse().join('-')}` : ''
           })}>➜ Lanjut buat SPD untuk pegawai ini</button>
         )}
       </div>
@@ -276,8 +287,29 @@ export function PengaturanSurat({ set, onSaved }) {
         <Field label="Sebutan pejabat di SPD"><input value={f.ppk_label} onChange={ev('ppk_label')} /></Field>
         <Field label="Pejabat SPD"><PilihPegawai value={f.ppk_nip} onChange={(v) => setF({ ...f, ppk_nip: v })} /></Field>
       </div>
-      <Field label="Instansi pembebanan anggaran"><input value={f.instansi} onChange={ev('instansi')} /></Field>
+      <Field label="Instansi / unit kerja"><input value={f.instansi} onChange={ev('instansi')} /></Field>
       <Field label="Akun / kode rekening perjalanan dinas"><input value={f.akun} onChange={ev('akun')} /></Field>
+      <h3>Berkas cuti</h3>
+      <div className="grid2">
+        <Field label="Tujuan surat (Yth.)"><input value={f.cuti_kepada || ''} onChange={ev('cuti_kepada')} /></Field>
+        <Field label="Kota tujuan"><input value={f.cuti_kota || ''} onChange={ev('cuti_kota')} /></Field>
+      </div>
+      <div className="grid2">
+        <Field label="Paraf hierarki (satu per baris)"><textarea rows="3" value={f.cuti_paraf || ''} onChange={ev('cuti_paraf')} /></Field>
+        <Field label="Tembusan (satu per baris)"><textarea rows="3" value={f.cuti_tembusan || ''} onChange={ev('cuti_tembusan')} /></Field>
+      </div>
+      <p className="muted small">Pejabat pemberi cuti & kop Surat Izin Cuti (Sekretariat Daerah):</p>
+      <div className="grid2">
+        <Field label="Nama pejabat"><input value={f.sekda_nama || ''} onChange={ev('sekda_nama')} /></Field>
+        <Field label="NIP pejabat"><input value={f.sekda_nip || ''} onChange={ev('sekda_nip')} /></Field>
+        <Field label="Pangkat"><input value={f.sekda_pangkat || ''} onChange={ev('sekda_pangkat')} /></Field>
+        <Field label="Jabatan"><input value={f.sekda_jabatan || ''} onChange={ev('sekda_jabatan')} /></Field>
+      </div>
+      <Field label="Kop baris 2"><input value={f.setda_kop2 || ''} onChange={ev('setda_kop2')} /></Field>
+      <div className="grid2">
+        <Field label="Alamat & telepon"><input value={f.setda_alamat || ''} onChange={ev('setda_alamat')} /></Field>
+        <Field label="Kota & kode pos"><input value={f.setda_alamat2 || ''} onChange={ev('setda_alamat2')} /></Field>
+      </div>
       <button className="primary" disabled={busy} onClick={simpan}>{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
     </div>
   );

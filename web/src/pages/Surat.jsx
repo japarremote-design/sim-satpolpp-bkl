@@ -7,8 +7,9 @@ import { todayISO, tanggalTerbilang } from '../lib/terbilang.js';
 import { downloadBlob, openBlob } from '../lib/files.js';
 import { call } from '../api.js';
 import { SuratTugas, SuratSPD, PengaturanSurat } from './SuratDinas.jsx';
+import SuratCuti from './SuratCuti.jsx';
 
-const TABS = [['pernyataan', 'Pernyataan Tidak E-Presensi'], ['tugas', 'Surat Tugas'], ['spd', 'SPD (Perjalanan Dinas)'], ['kop', '⚙️ Kop & Penandatangan']];
+const TABS = [['pernyataan', 'Pernyataan Tidak E-Presensi'], ['tugas', 'Surat Tugas'], ['spd', 'SPD (Perjalanan Dinas)'], ['cuti', 'Cuti Pegawai'], ['kop', '⚙️ Kop & Penandatangan']];
 
 export default function Surat() {
   const { notify, user } = useApp();
@@ -31,6 +32,7 @@ export default function Surat() {
       {set && tab === 'pernyataan' && <SuratPernyataan set={set} />}
       {set && tab === 'tugas' && <SuratTugas set={set} onSpd={(d) => { setPrefillSpd(d); setTab('spd'); }} />}
       {set && tab === 'spd' && <SuratSPD set={set} prefill={prefillSpd} />}
+      {set && tab === 'cuti' && <SuratCuti set={set} />}
       {set && tab === 'kop' && <PengaturanSurat set={set} onSaved={load} />}
     </section>
   );

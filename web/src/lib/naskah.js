@@ -5,6 +5,7 @@ import { tanggalPanjang, parseISO, terbilang } from './terbilang.js';
 
 export const MM = 72 / 25.4;
 export const A4 = [210 * MM, 297 * MM];
+export const F4 = [215 * MM, 330 * MM];
 
 export const clean = (s) => String(s ?? '')
   .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/\r/g, '')
@@ -32,7 +33,8 @@ export async function baruDoc(judul) {
   const italic = await doc.embedFont(StandardFonts.TimesRomanItalic);
   const sans = await doc.embedFont(StandardFonts.Helvetica);
   const sansB = await doc.embedFont(StandardFonts.HelveticaBold);
-  return { doc, font, bold, italic, sans, sansB };
+  const sansI = await doc.embedFont(StandardFonts.HelveticaOblique);
+  return { doc, font, bold, italic, sans, sansB, sansI };
 }
 
 let logoDefault = null;
@@ -80,8 +82,9 @@ export async function kop(ctx, page, set) {
  * Blok tanda tangan. who: {nama, pangkat, golongan, nip}; atas: baris-baris di atas (tempat/tanggal, jabatan)
  * Kembalikan y terbawah.
  */
-export async function blokTtd(ctx, page, { cx, y, atas = [], who, img, size = 11.5, rata = 'tengah', x0 }) {
-  const { doc, font, bold } = ctx;
+export async function blokTtd(ctx, page, { cx, y, atas = [], who, img, size = 11.5, rata = 'tengah', x0, f: fN, fb: fB, namaBold = true, pangkatSaja = false, nipLabel = 'NIP. ', sigH: sH = 58 }) {
+  const { doc } = ctx;
+  const font = fN || ctx.font, bold = fB || ctx.bold;
   const lh = size * 1.3;
   const tulis = (t, f = font) => {
     t = clean(t);
@@ -89,8 +92,8 @@ export async function blokTtd(ctx, page, { cx, y, atas = [], who, img, size = 11
     page.drawText(t, { x: rata === 'kiri' ? x0 : cx - w / 2, y, size, font: f });
     return w;
   };
-  for (const l of atas) { tulis(l.t ?? l, l.bold ? bold : font); y -= lh; }
-  const sigH = 58;
+  for (const l of atas) { const o = typeof l === 'object' && l; tulis(o ? o.t : l, o && o.bold ? bold : font); y -= lh; }
+  const sigH = sH;
   const nameY = y - sigH;
   if (img) {
     try {
@@ -103,13 +106,14 @@ export async function blokTtd(ctx, page, { cx, y, atas = [], who, img, size = 11
   y = nameY;
   const nama = who?.nama || '..............................';
   const w = clean(nama);
-  const tw = bold.widthOfTextAtSize(w, size);
-  page.drawText(w, { x: cx - tw / 2, y, size, font: bold });
+  const nf = namaBold ? bold : font;
+  const tw = nf.widthOfTextAtSize(w, size);
+  page.drawText(w, { x: cx - tw / 2, y, size, font: nf });
   if (who?.nama) page.drawLine({ start: { x: cx - tw / 2, y: y - 2 }, end: { x: cx + tw / 2, y: y - 2 }, thickness: 0.7 });
   y -= lh;
-  const pg = [who?.pangkat, who?.golongan].filter(Boolean).join(' / ');
+  const pg = pangkatSaja ? (who?.pangkat || '') : [who?.pangkat, who?.golongan].filter(Boolean).join(' / ');
   if (pg) { const t = clean(pg); page.drawText(t, { x: cx - font.widthOfTextAtSize(t, size) / 2, y, size, font }); y -= lh; }
-  const nip = clean('NIP. ' + (who?.nip || ''));
+  const nip = clean(nipLabel + (who?.nip || ''));
   page.drawText(nip, { x: cx - font.widthOfTextAtSize(nip, size) / 2, y, size, font });
   return y - lh;
 }
@@ -124,3 +128,65 @@ export function lamaHari(a, b) {
 }
 
 export const pangkatGol = (p) => [p?.pangkat, p?.golongan].filter(Boolean).join(' / ') || '-';
+
+/** Tulis paragraf rata kiri-kanan; baris terakhir rata kiri. Kembalikan y setelah paragraf. */
+export function paragraf(page, text, { x, y, w, font, size, lh, indent = 0, rata = 'justify', ensure }) {
+  const lines = wrapIndent(text, font, size, w, indent);
+  lines.forEach((l, i) => {
+    if (ensure) { const r = ensure(lh); if (r) { page = r.page; y = r.y; } }
+    const xx = x + (l.first ? indent : 0);
+    const ww = w - (l.first ? indent : 0);
+    const words = l.t.split(' ');
+    if (rata === 'justify' && !l.last && words.length > 1) {
+      const tot = words.reduce((a, k) => a + font.widthOfTextAtSize(k, size), 0);
+      const gap = (ww - tot) / (words.length - 1);
+      let cx = xx;
+      for (const k of words) { page.drawText(k, { x: cx, y, size, font }); cx += font.widthOfTextAtSize(k, size) + gap; }
+    } else page.drawText(l.t, { x: xx, y, size, font });
+    y -= lh;
+  });
+  return { page, y };
+}
+
+function wrapIndent(text, font, size, maxW, indent) {
+  const out = [];
+  for (const para of clean(text).split('\n')) {
+    let line = '', first = true;
+    const lim = () => maxW - (first ? indent : 0);
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const t = line ? line + ' ' + w : w;
+      if (line && font.widthOfTextAtSize(t, size) > lim()) { out.push({ t: line, first }); first = false; line = w; } else line = t;
+    }
+    out.push({ t: line, first, last: true });
+  }
+  return out;
+}
+
+/** NIP PNS dipisah spasi (8 6 1 3); NIP PPPK (kode bulan 21) dibiarkan */
+export function nipSpasi(nip) {
+  const n = String(nip || '').replace(/\D/g, '');
+  if (n.length !== 18 || n.slice(12, 14) === '21') return String(nip || '');
+  return `${n.slice(0, 8)} ${n.slice(8, 14)} ${n.slice(14, 15)} ${n.slice(15)}`;
+}
+
+/** Status kepegawaian dari NIP: PNS / PPPK */
+export const statusDariNip = (nip) => (String(nip || '').replace(/\D/g, '').slice(12, 14) === '21' ? 'PPPK' : 'PNS');
+
+/** Tanggal "25 Oktober s/d 09 November 2026" */
+export function rentangTgl(a, b) {
+  if (!a) return '';
+  if (!b || a === b) return tanggalPanjang(a);
+  const [ya, ma] = a.split('-'), [yb, mb] = b.split('-');
+  const A = tanggalPanjang(a).split(' ');
+  if (ya !== yb) return `${tanggalPanjang(a)} s/d ${tanggalPanjang(b)}`;
+  if (ma !== mb) return `${A[0]} ${A[1]} s/d ${tanggalPanjang(b)}`;
+  return `${A[0]} s/d ${tanggalPanjang(b)}`;
+}
+
+/** Jumlah hari kerja (Senin–Jumat) */
+export function hariKerja(a, b) {
+  if (!a || !b || b < a) return 0;
+  let n = 0;
+  for (let d = parseISO(a); d <= parseISO(b); d = new Date(d.getTime() + 864e5)) { const k = d.getDay(); if (k && k !== 6) n++; }
+  return n;
+}

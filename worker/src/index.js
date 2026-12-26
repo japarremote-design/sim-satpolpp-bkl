@@ -620,8 +620,13 @@ H['arsip.purge'] = async (env, b, u) => {
 const PENGATURAN_DEFAULT = {
   kop1: 'PEMERINTAH KABUPATEN BANGKALAN', kop2: 'SATUAN POLISI PAMONG PRAJA', alamat: 'Jalan Soekarno Hatta No. 41 Bangkalan 69116',
   kontak: 'Telepon (031) 3099130 Laman https://satpolpp.bangkalankab.go.id', kontak2: 'Pos-el : satpolpp@bangkalankab.go.id', logo: '',
-  tempat: 'Bangkalan', ttd_nip: '', ttd_jabatan: 'KEPALA SATUAN POLISI PAMONG PRAJA\nKABUPATEN BANGKALAN',
-  ppk_nip: '', ppk_label: 'Pejabat Pembuat Komitmen', instansi: 'Satuan Polisi Pamong Praja Kabupaten Bangkalan', akun: ''
+  tempat: 'Bangkalan', ttd_nip: '', ttd_jabatan: 'Kepala Satuan Polisi Pamong Praja\nKabupaten Bangkalan',
+  ppk_nip: '', ppk_label: 'Pejabat Pembuat Komitmen', instansi: 'Satuan Polisi Pamong Praja Kabupaten Bangkalan', akun: '',
+  cuti_kepada: 'Yth. Bapak Bupati Bangkalan', cuti_kota: 'BANGKALAN',
+  cuti_tembusan: 'Inspektur Kab. Bangkalan\nKepala BKPSDM Kab. Bangkalan\nKepala BPKAD Kab. Bangkalan',
+  cuti_paraf: 'Sekretaris\nKasubag Umum\nPelaksana',
+  sekda_nama: 'ISMET EFFENDI, S.Sos, MM', sekda_nip: '196812201988091001', sekda_pangkat: 'Pembina Utama Madya', sekda_jabatan: 'SEKRETARIS DAERAH',
+  setda_kop2: 'SEKRETARIAT DAERAH', setda_alamat: 'Jln. SOEKARNO - HATTA NO. 35 TELP. ( 031 ) 3095505', setda_alamat2: 'BANGKALAN - 69116'
 };
 H['pengaturan.get'] = async (env, b, u) => {
   needStaff(u);
