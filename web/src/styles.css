@@ -151,3 +151,5 @@ textarea { font: inherit; border: 1px solid var(--line); border-radius: 8px; pad
 table.mini td { padding: 4px 6px; font-size: 13px; border-bottom: 1px solid #edf0f3; }
 button.danger:not(.sm):not(:disabled) { border-color: var(--err); }
 @media (max-width: 900px) { .grid2.top { grid-template-columns: 1fr; } }
+
+.card.narrow.wide-ok { max-width: 640px; }

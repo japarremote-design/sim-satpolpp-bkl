@@ -616,6 +616,32 @@ H['arsip.purge'] = async (env, b, u) => {
   return { dihapus: n };
 };
 
+/* ---- Pengaturan surat (kop, penandatangan) ---- */
+const PENGATURAN_DEFAULT = {
+  kop1: 'PEMERINTAH KABUPATEN BANGKALAN', kop2: 'SATUAN POLISI PAMONG PRAJA', alamat: '', kontak: '', logo: '',
+  tempat: 'Bangkalan', ttd_nip: '', ttd_jabatan: 'KEPALA SATUAN POLISI PAMONG PRAJA\nKABUPATEN BANGKALAN',
+  ppk_nip: '', ppk_label: 'Pejabat Pembuat Komitmen', instansi: 'Satuan Polisi Pamong Praja Kabupaten Bangkalan', akun: ''
+};
+H['pengaturan.get'] = async (env, b, u) => {
+  needStaff(u);
+  const r = await one(env, "SELECT value FROM meta WHERE key = 'pengaturan'");
+  let v = {};
+  try { v = JSON.parse(r?.value || '{}'); } catch { /* */ }
+  return { ...PENGATURAN_DEFAULT, ...v };
+};
+H['pengaturan.save'] = async (env, b, u) => {
+  needAdmin(u);
+  const o = b.pengaturan || {};
+  const v = {};
+  for (const k of Object.keys(PENGATURAN_DEFAULT)) if (o[k] !== undefined) v[k] = k === 'logo' ? String(o[k]) : str(o[k], 300);
+  if (v.logo && (!/^data:image\/(png|jpeg);base64,/.test(v.logo) || v.logo.length > 400000)) fail('Logo harus PNG/JPG maksimal ±300 KB');
+  if (v.ttd_nip) v.ttd_nip = cleanNip(v.ttd_nip);
+  if (v.ppk_nip) v.ppk_nip = cleanNip(v.ppk_nip);
+  await run(env, "INSERT INTO meta (key, value) VALUES ('pengaturan', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(v));
+  await log(env, u.username, 'pengaturan.simpan');
+  return true;
+};
+
 /* ---- Sampah (soft delete) ---- */
 H['sampah.list'] = async (env, b, u) => {
   needAdmin(u);

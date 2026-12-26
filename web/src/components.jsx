@@ -26,7 +26,8 @@ export function PilihPegawai({ value, onChange, placeholder = 'Ketik nama / NIP�
         value={open ? q : sel ? `${sel.nama} — ${sel.nip}` : ''}
         placeholder={placeholder}
         onFocus={() => { setQ(''); setOpen(true); }}
-        onChange={(e) => setQ(e.target.value)}
+        onClick={() => { if (!open) { setQ(''); setOpen(true); } }}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
       />
       {value && !disabled && <button type="button" className="x" title="Kosongkan" onClick={() => onChange('')}>×</button>}
       {open && (

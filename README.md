@@ -12,7 +12,7 @@
 | E-Kinerja Harian | semua | Jurnal harian per RHK SKP + lampiran SPT & foto, persetujuan atasan, rekap bulanan, cetak laporan PDF, **link bukti dukung** untuk e-Kinerja MyASN |
 | Arsip Dokumen / Dokumen Saya | admin, operator / pegawai | Unggah, cari, lihat, unduh, tempel TTD. Pegawai hanya melihat dokumen atas namanya |
 | Pecah PDF BKD | admin, operator | PDF gabungan → 1 file per pegawai (NIP terbaca otomatis) |
-| Surat Pernyataan | admin, operator | Surat tidak melakukan e-presensi + TTD pegawai & atasan |
+| Pembuatan Surat | admin, operator | Surat Pernyataan tidak e-presensi, **Surat Tugas**, **SPD** (lembar depan & belakang, 1 per pelaksana), pengaturan kop & penanda tangan |
 | Tempel TTD | admin, operator | TTD otomatis di atas nama pada PDF (SPP/SPM SIPD, evaluasi kinerja, dll.) |
 | Data Pegawai | admin, operator | Impor Excel, atasan langsung, TTD |
 | Pengguna & Akun | admin | Akun admin/operator/pegawai, **buat akun semua pegawai** (username = NIP), log |

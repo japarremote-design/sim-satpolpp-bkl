@@ -17,7 +17,7 @@ const MENU = [
   { id: 'arsip', label: 'Arsip Dokumen', icon: '🗂️', C: Arsip, roles: ['admin', 'operator'] },
   { id: 'arsip', label: 'Dokumen Saya', icon: '🗂️', C: Arsip, roles: ['pegawai'] },
   { id: 'pecah', label: 'Pecah PDF BKD', icon: '✂️', C: Pecah, roles: ['admin', 'operator'] },
-  { id: 'surat', label: 'Surat Pernyataan', icon: '📝', C: Surat, roles: ['admin', 'operator'] },
+  { id: 'surat', label: 'Pembuatan Surat', icon: '📝', C: Surat, roles: ['admin', 'operator'] },
   { id: 'tempel', label: 'Tempel TTD', icon: '✍️', C: Tempel, roles: ['admin', 'operator'] },
   { id: 'pegawai', label: 'Data Pegawai', icon: '👥', C: Pegawai, roles: ['admin', 'operator'] },
   { id: 'pengguna', label: 'Pengguna & Akun', icon: '🔐', C: Pengguna, roles: ['admin', 'operator'] },

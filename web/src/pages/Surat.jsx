@@ -5,10 +5,40 @@ import { PilihPegawai, Field } from '../components.jsx';
 import { buatSuratPresensi, JENIS_PRESENSI } from '../lib/surat.js';
 import { todayISO, tanggalTerbilang } from '../lib/terbilang.js';
 import { downloadBlob, openBlob } from '../lib/files.js';
+import { call } from '../api.js';
+import { SuratTugas, SuratSPD, PengaturanSurat } from './SuratDinas.jsx';
+
+const TABS = [['pernyataan', 'Pernyataan Tidak E-Presensi'], ['tugas', 'Surat Tugas'], ['spd', 'SPD (Perjalanan Dinas)'], ['kop', '⚙️ Kop & Penandatangan']];
 
 export default function Surat() {
+  const { notify, user } = useApp();
+  const [tab, setTab] = useState('pernyataan');
+  const [set, setSet] = useState(null);
+  const [prefillSpd, setPrefillSpd] = useState(null);
+  const load = () => call('pengaturan.get').then(setSet).catch((e) => notify(e.message, 'err'));
+  useEffect(() => { load(); }, []); // eslint-disable-line
+  const tabs = TABS.filter(([id]) => id !== 'kop' || user.role === 'admin');
+  return (
+    <section>
+      <div className="head">
+        <h2>Pembuatan Surat</h2>
+        <p className="muted">Data pegawai, atasan, dan TTD diambil otomatis dari Data Pegawai. Format bisa disesuaikan bila ada contoh resmi dari kantor.</p>
+      </div>
+      <div className="tabs">
+        {tabs.map(([id, l]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{l}</button>)}
+      </div>
+      {!set && <div className="card muted center pad">Memuat pengaturan surat…</div>}
+      {set && tab === 'pernyataan' && <SuratPernyataan set={set} />}
+      {set && tab === 'tugas' && <SuratTugas set={set} onSpd={(d) => { setPrefillSpd(d); setTab('spd'); }} />}
+      {set && tab === 'spd' && <SuratSPD set={set} prefill={prefillSpd} />}
+      {set && tab === 'kop' && <PengaturanSurat set={set} onSaved={load} />}
+    </section>
+  );
+}
+
+function SuratPernyataan({ set: pengaturan }) {
   const { pegawaiByNip, notify } = useApp();
-  const [f, setF] = useState({ nip: '', atasan: '', tanggal: todayISO(), jenis: JENIS_PRESENSI[0], alasan: 'sakit', tempat: 'Bangkalan', tanggalSurat: todayISO(), ttd: true });
+  const [f, setF] = useState({ nip: '', atasan: '', tanggal: todayISO(), jenis: JENIS_PRESENSI[0], alasan: 'sakit', tempat: pengaturan.tempat || 'Bangkalan', tanggalSurat: todayISO(), ttd: true });
   const [pdf, setPdf] = useState(null);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState('');
@@ -47,11 +77,7 @@ export default function Surat() {
   };
 
   return (
-    <section>
-      <div className="head">
-        <h2>Surat Pernyataan Tidak Melakukan E-Presensi</h2>
-        <p className="muted">Data pegawai & atasan diambil dari Data Pegawai. TTD ditempel otomatis bila sudah diunggah.</p>
-      </div>
+    <>
       <div className="split">
         <div className="card form">
           <Field label="Pegawai yang membuat pernyataan"><PilihPegawai value={f.nip} onChange={(v) => { setF({ ...f, nip: v }); setPdf(null); }} /></Field>
@@ -82,6 +108,6 @@ export default function Surat() {
         </div>
         <div className="preview card">{url && pdf ? <iframe title="Pratinjau" src={url} /> : <div className="muted center pad">Pratinjau surat muncul di sini</div>}</div>
       </div>
-    </section>
+    </>
   );
 }
